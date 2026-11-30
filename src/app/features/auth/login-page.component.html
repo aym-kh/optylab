@@ -1,0 +1,65 @@
+<main class="flex min-h-screen items-center justify-center bg-zinc-50 p-6">
+  <p-card styleClass="w-full max-w-md">
+    <img src="images/logo.webp" alt="logo" width="200" class="mx-auto pointer-events-none">
+
+    @if (errorMessage(); as message) {
+    <p class="mb-5 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+      {{ message }}
+    </p>
+    }
+
+    @if (authStore.user(); as user) {
+    <div class="space-y-4">
+      <p class="text-sm text-zinc-700">Connecté en tant que <strong>{{ user.email }}</strong></p>
+      <p class="text-sm text-zinc-600">Rôle : {{ roleLabel(user.role) }}</p>
+      <div class="w-full text-center">
+        <p-button label="Se déconnecter" severity="danger" [outlined]="true" [loading]="isSubmitting()"
+          (onClick)="signOut()" />
+      </div>
+    </div>
+    } @else {
+    <div class="space-y-3">
+      <div>
+        <h1 class="text-2xl font-semibold text-zinc-950">Connexion</h1>
+        <p class="mt-2 text-sm text-zinc-600">Accédez à votre espace de gestion du laboratoire d’optique.</p>
+      </div>
+      <form class="space-y-5" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="space-y-2">
+          <label class="block text-sm font-medium text-zinc-800" for="email">Adresse e-mail</label>
+          <input id="email" class="w-full" type="email" autocomplete="username" pInputText formControlName="email" />
+          @if (emailControl.invalid && (emailControl.touched || hasSubmitted())) {
+          <p class="text-xs leading-none text-red-700">Saisissez une adresse e-mail valide.</p>
+          }
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-sm font-medium text-zinc-800" for="password">Mot de passe</label>
+          <p-password inputId="password" ariaLabel="Mot de passe" styleClass="w-full" inputStyleClass="w-full"
+            [feedback]="false" [toggleMask]="true" formControlName="password" />
+          @if (passwordControl.invalid && (passwordControl.touched || hasSubmitted())) {
+          <p class="text-xs leading-none text-red-700">Saisissez votre mot de passe.</p>
+          }
+        </div>
+
+        <p-button type="submit" label="Se connecter" styleClass="w-full" [loading]="isSubmitting()"
+          [disabled]="isInitializing() || isSubmitting() || !supabase.isConfigured" />
+      </form>
+    </div>
+
+    <div class="my-6 flex items-center gap-3">
+      <span class="h-px flex-1 bg-zinc-200"></span>
+      <span class="text-xs uppercase tracking-wide text-zinc-500">Accès de démonstration</span>
+      <span class="h-px flex-1 bg-zinc-200"></span>
+    </div>
+
+    <div class="flex flex-col gap-2 justify-center items-center">
+      <p-button label="Se connecter comme agent commercial" severity="secondary" [outlined]="true"
+        [loading]="isSubmitting()" [disabled]="isInitializing() || isSubmitting() || !supabase.isConfigured"
+        (onClick)="loginAs('sales_agent')" />
+      <p-button label="Se connecter comme responsable d’équipe" severity="secondary" [outlined]="true"
+        [loading]="isSubmitting()" [disabled]="isInitializing() || isSubmitting() || !supabase.isConfigured"
+        (onClick)="loginAs('team_lead')" />
+    </div>
+    }
+  </p-card>
+</main>

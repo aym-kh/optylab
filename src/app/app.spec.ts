@@ -24,6 +24,6 @@ describe('App', () => {
     await harness.navigateByUrl('/');
 
     expect(TestBed.inject(Router).url).toBe('/login');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('Sign in');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('Connexion');
   });
 });
