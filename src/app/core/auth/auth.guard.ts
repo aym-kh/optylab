@@ -1,10 +1,11 @@
-import { inject } from '@angular/core';
+import { inject, Injector } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { AuthStore } from './auth.store';
 
 export const authGuard: CanActivateFn = async (_route, state) => {
-  const authStore = inject(AuthStore);
+  const injector = inject(Injector);
   const router = inject(Router);
+  const { AuthStore } = await import('./auth.store');
+  const authStore = injector.get(AuthStore);
 
   await authStore.initialize();
 

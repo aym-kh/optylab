@@ -1,0 +1,22 @@
+<main class="flex min-h-screen items-center justify-center bg-zinc-50 p-6">
+  <p-card styleClass="w-full max-w-2xl">
+    <div class="space-y-4">
+      <div>
+        <h1 class="text-2xl font-semibold text-zinc-950">Tableau de bord</h1>
+        @if (authStore.user(); as user) {
+        <p class="mt-2 text-sm text-zinc-600">Bienvenue, {{ user.email }}</p>
+        <p class="text-sm text-zinc-600">Votre rôle : {{ roleLabel(user.role) }}</p>
+        }
+      </div>
+
+      @if (errorMessage(); as message) {
+      <p class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+        {{ message }}
+      </p>
+      }
+
+      <p-button label="Se déconnecter" severity="secondary" [outlined]="true" [loading]="isSigningOut()"
+        (onClick)="signOut()" />
+    </div>
+  </p-card>
+</main>

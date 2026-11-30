@@ -83,10 +83,7 @@ export class LoginPageComponent implements OnInit {
         this.passwordControl.value,
       );
 
-      const returnUrl = this.safeReturnUrl();
-      if (returnUrl) {
-        await this.router.navigateByUrl(returnUrl);
-      }
+      await this.router.navigateByUrl(this.safeReturnUrl() ?? '/dashboard');
     } catch (error: unknown) {
       this.errorMessage.set(toErrorMessage(error));
     } finally {
@@ -116,6 +113,9 @@ export class LoginPageComponent implements OnInit {
   private async restoreSession(): Promise<void> {
     try {
       await this.authStore.initialize();
+      if (this.authStore.isAuthenticated()) {
+        await this.router.navigateByUrl(this.safeReturnUrl() ?? '/dashboard');
+      }
     } catch (error: unknown) {
       this.errorMessage.set(toErrorMessage(error));
     } finally {
