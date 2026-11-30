@@ -15,6 +15,10 @@ insert into auth.users (
   email,
   encrypted_password,
   email_confirmed_at,
+  confirmation_token,
+  recovery_token,
+  email_change,
+  email_change_token_new,
   raw_app_meta_data,
   raw_user_meta_data,
   created_at,
@@ -28,6 +32,10 @@ select
   demo_users.email,
   extensions.crypt('DemoPass123!', extensions.gen_salt('bf')),
   now(),
+  '',
+  '',
+  '',
+  '',
   jsonb_build_object(
     'provider', 'email',
     'providers', jsonb_build_array('email')
@@ -37,6 +45,24 @@ select
   now()
 from demo_users
 on conflict do nothing;
+
+update auth.users
+set
+  confirmation_token = coalesce(confirmation_token, ''),
+  recovery_token = coalesce(recovery_token, ''),
+  email_change = coalesce(email_change, ''),
+  email_change_token_new = coalesce(email_change_token_new, '')
+where email in (
+  'sarah.sales@optiflow.demo',
+  'karim.sales@optiflow.demo',
+  'nadia.lead@optiflow.demo'
+)
+and (
+  confirmation_token is null
+  or recovery_token is null
+  or email_change is null
+  or email_change_token_new is null
+);
 
 insert into auth.identities (
   provider_id,
