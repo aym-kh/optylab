@@ -39,6 +39,7 @@ describe('auth guards', () => {
     authStore.setUser({
       id: 'sales-1',
       email: 'sales@example.com',
+      full_name: 'Sales Agent',
       role: 'sales_agent',
     });
 
@@ -49,6 +50,7 @@ describe('auth guards', () => {
     authStore.setUser({
       id: 'lead-1',
       email: 'lead@example.com',
+      full_name: 'Team Lead',
       role: 'team_lead',
     });
 

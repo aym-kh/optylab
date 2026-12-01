@@ -88,7 +88,7 @@ export class AuthStore {
 
     const { data, error } = await this.supabase.client
       .from('profiles')
-      .select('role')
+      .select('full_name, role')
       .eq('id', supabaseUser.id)
       .maybeSingle();
 
@@ -96,14 +96,15 @@ export class AuthStore {
       throw error;
     }
 
-    if (!data || !isUserRole(data.role)) {
+    if (!data || typeof data.full_name !== 'string' || !isUserRole(data.role)) {
       await this.rejectUnassignedUser();
     }
 
     this.currentUser.set({
       id: supabaseUser.id,
       email: supabaseUser.email ?? '',
-      role: data?.role ?? '',
+      full_name: data.full_name,
+      role: data.role,
     });
   }
 
