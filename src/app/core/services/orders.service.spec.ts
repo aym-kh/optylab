@@ -66,6 +66,7 @@ describe('OrdersService', () => {
         subtotal_tnd: '100.000',
         total_tnd: '90.000',
         lab_notes: 'Handle with care',
+        review_note: null,
         opticians: { name: 'Optique El Medina' },
         lens_catalog: { name: 'AeroPro Single Vision' },
       },
@@ -98,6 +99,46 @@ describe('OrdersService', () => {
       }),
     );
     expect(eq).toHaveBeenCalledWith('id', 'order-1');
+  });
+
+  it('loads the status history with actor names', async () => {
+    const order = vi.fn().mockResolvedValue({
+      data: [{
+        id: 'event-1',
+        from_status: 'submitted',
+        to_status: 'changes_requested',
+        note: 'Veuillez corriger la prescription OD.',
+        created_at: '2026-12-01T11:00:00.000Z',
+        profiles: { full_name: 'Nadia Lead' },
+      }],
+      error: null,
+    });
+    const eq = vi.fn().mockReturnValue({ order });
+    const select = vi.fn().mockReturnValue({ eq });
+    const client = {
+      from: vi.fn().mockReturnValue({ select }),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        OrdersService,
+        { provide: SupabaseService, useValue: { client } },
+      ],
+    });
+
+    const service = TestBed.inject(OrdersService);
+    await expect(service.loadOrderEvents('order-1')).resolves.toEqual([
+      {
+        id: 'event-1',
+        fromStatus: 'submitted',
+        toStatus: 'changes_requested',
+        note: 'Veuillez corriger la prescription OD.',
+        createdAt: '2026-12-01T11:00:00.000Z',
+        actorName: 'Nadia Lead',
+      },
+    ]);
+    expect(client.from).toHaveBeenCalledWith('order_events');
+    expect(eq).toHaveBeenCalledWith('order_id', 'order-1');
   });
 
   it('creates a draft first, then submits it for review', async () => {
@@ -204,6 +245,39 @@ describe('OrdersService', () => {
       discount_pct: 10,
       total_tnd: 90,
     }));
+    expect(eq).toHaveBeenCalledWith('id', 'order-1');
+  });
+
+  it('stores a Team Lead decision and the required change-request note', async () => {
+    const single = vi.fn().mockResolvedValue({
+      data: { id: 'order-1' },
+      error: null,
+    });
+    const select = vi.fn().mockReturnValue({ single });
+    const eq = vi.fn().mockReturnValue({ select });
+    const update = vi.fn().mockReturnValue({ eq });
+    const client = {
+      from: vi.fn().mockReturnValue({ update }),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        OrdersService,
+        { provide: SupabaseService, useValue: { client } },
+      ],
+    });
+
+    const service = TestBed.inject(OrdersService);
+    await expect(service.reviewOrder(
+      'order-1',
+      'changes_requested',
+      '  Veuillez corriger la prescription OD.  ',
+    )).resolves.toBeUndefined();
+
+    expect(update).toHaveBeenCalledWith({
+      status: 'changes_requested',
+      review_note: 'Veuillez corriger la prescription OD.',
+    });
     expect(eq).toHaveBeenCalledWith('id', 'order-1');
   });
 });

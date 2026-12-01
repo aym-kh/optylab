@@ -1,0 +1,33 @@
+@if (!hasOrder()) {
+<p class="border border-solid text-sm text-customText" role="status">
+  L’historique sera disponible après l’enregistrement de la commande.
+</p>
+} @else if (errorMessage(); as message) {
+<p class="border border-solid border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert">
+  {{ message }}
+</p>
+} @else {
+<section class="space-y-4">
+  <h2 class="m-0 text-lg font-normal">Historique de la commande</h2>
+  @if (events().length === 0) {
+  <p class="m-0 text-sm text-customText">Aucun événement enregistré.</p>
+  } @else {
+  <ol class="space-y-4">
+    @for (event of events(); track event.id) {
+    <li class="border-l-2 border-solid border-customBorder pl-4">
+      <p class="m-0 text-sm font-semibold">
+        {{ event.fromStatus ? statusLabel(event.fromStatus) + ' → ' + statusLabel(event.toStatus) : 'Commande créée · '
+        + statusLabel(event.toStatus) }}
+      </p>
+      <p class="m-0 mt-1 text-xs text-customText">
+        {{ event.actorName ?? 'Utilisateur' }} · {{ formatEventDate(event.createdAt) }}
+      </p>
+      @if (event.note) {
+      <p class="m-0 mt-2 whitespace-pre-wrap text-sm">{{ event.note }}</p>
+      }
+    </li>
+    }
+  </ol>
+  }
+</section>
+}

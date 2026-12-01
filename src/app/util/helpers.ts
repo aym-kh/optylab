@@ -8,6 +8,7 @@ import type {
     OpticianOption,
     OpticianTier,
     OrderDetails,
+    OrderEvent,
     OrderStatus,
     OrderSummary,
     PrescriptionEye,
@@ -110,6 +111,7 @@ export function parseOrderDetails(data: unknown): OrderDetails {
           || subtotalTnd === null
           || totalTnd === null
           || (data['lab_notes'] !== null && typeof data['lab_notes'] !== 'string')
+          || (data['review_note'] !== null && typeof data['review_note'] !== 'string')
           || !prescription
       ) {
           throw new Error('Une commande retournée par la base de données est invalide.');
@@ -131,7 +133,38 @@ export function parseOrderDetails(data: unknown): OrderDetails {
           subtotalTnd,
           totalTnd,
           labNotes: typeof data['lab_notes'] === 'string' ? data['lab_notes'] : '',
+          reviewNote: typeof data['review_note'] === 'string' ? data['review_note'] : null,
       };
+}
+
+export function parseOrderEvents(data: unknown): OrderEvent[] {
+    if (!Array.isArray(data)) {
+        throw new Error('La réponse de l’historique de commande est invalide.');
+    }
+
+    return data.map((row: unknown) => {
+        const fromStatus = isRecord(row) ? row['from_status'] : undefined;
+        if (
+            !isRecord(row)
+            || typeof row['id'] !== 'string'
+            || !isNullableOrderStatus(fromStatus)
+            || !isOrderStatus(row['to_status'])
+            || (row['note'] !== null && typeof row['note'] !== 'string')
+            || typeof row['created_at'] !== 'string'
+            || !Number.isFinite(Date.parse(row['created_at']))
+        ) {
+            throw new Error('Un événement de l’historique retourné par la base de données est invalide.');
+        }
+
+        return {
+            id: row['id'],
+            fromStatus,
+            toStatus: row['to_status'],
+            note: typeof row['note'] === 'string' ? row['note'] : null,
+            createdAt: row['created_at'],
+            actorName: relatedFullName(row['profiles']),
+        };
+    });
 }
 
 export function parseOpticians(data: unknown): OpticianOption[] {
@@ -309,6 +342,13 @@ export function formatOrderDate(value: string): string {
     return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(value));
 }
 
+export function formatOrderEventDate(value: string): string {
+    return new Intl.DateTimeFormat('fr-FR', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(new Date(value));
+}
+
 function getErrorDetails(error: unknown): ErrorDetails {
     if (typeof error !== 'object' || error === null) {
         return { message: '' };
@@ -321,10 +361,21 @@ function getErrorDetails(error: unknown): ErrorDetails {
 }
 
 function relatedName(value: unknown): string | null {
+    return relatedText(value, 'name');
+}
+
+function relatedFullName(value: unknown): string | null {
+    return relatedText(value, 'full_name');
+}
+
+function relatedText(value: unknown, key: string): string | null {
     const relation = Array.isArray(value) ? value[0] : value;
-    return isRecord(relation) && typeof relation['name'] === 'string'
-        ? relation['name']
-        : null;
+    if (!isRecord(relation)) {
+        return null;
+    }
+
+    const text = relation[key];
+    return typeof text === 'string' ? text : null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -353,6 +404,10 @@ function isOrderStatus(value: unknown): value is OrderStatus {
         || value === 'approved'
         || value === 'in_production'
         || value === 'dispatched';
+}
+
+function isNullableOrderStatus(value: unknown): value is OrderStatus | null {
+    return value === null || isOrderStatus(value);
 }
 
 function isFrameType(value: unknown): value is FrameType {

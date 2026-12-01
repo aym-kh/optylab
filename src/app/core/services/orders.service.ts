@@ -3,13 +3,16 @@ import {
   parseLenses,
   parseOpticians,
   parseOrderDetails,
+  parseOrderEvents,
   parseOrderSummaries,
 } from '../../util/helpers';
 import type {
   CreateOrderInput,
   CreatedOrder,
   OrderDetails,
+  OrderEvent,
   OrderOptions,
+  OrderReviewDecision,
   OrderSummary,
 } from '../../shared/types';
 import { SupabaseService } from './supabase.service';
@@ -35,7 +38,7 @@ export class OrdersService {
     const { data, error } = await this.supabase.client
       .from('orders')
       .select(
-        'id, order_number, status, created_at, optician_id, lens_id, frame_type, prescription, coatings, discount_pct, subtotal_tnd, total_tnd, lab_notes, opticians(name), lens_catalog(name)',
+        'id, order_number, status, created_at, optician_id, lens_id, frame_type, prescription, coatings, discount_pct, subtotal_tnd, total_tnd, lab_notes, review_note, opticians(name), lens_catalog(name)',
       )
       .eq('id', id)
       .maybeSingle();
@@ -49,6 +52,20 @@ export class OrdersService {
     }
 
     return parseOrderDetails(data);
+  }
+
+  async loadOrderEvents(orderId: string): Promise<OrderEvent[]> {
+    const { data, error } = await this.supabase.client
+      .from('order_events')
+      .select('id, from_status, to_status, note, created_at, profiles(full_name)')
+      .eq('order_id', orderId)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      throw new Error(`Impossible de charger l’historique de la commande : ${error.message}`);
+    }
+
+    return parseOrderEvents(data);
   }
 
   async loadOptions(): Promise<OrderOptions> {
@@ -167,5 +184,34 @@ export class OrdersService {
       orderNumber: data.order_number,
       submitted: submitForReview,
     };
+  }
+
+  async reviewOrder(
+    id: string,
+    decision: OrderReviewDecision,
+    reviewNote: string,
+  ): Promise<void> {
+    const trimmedNote = reviewNote.trim();
+    if (decision === 'changes_requested' && !trimmedNote) {
+      throw new Error('Un commentaire est requis pour demander des modifications.');
+    }
+
+    const { data, error } = await this.supabase.client
+      .from('orders')
+      .update({
+        status: decision,
+        review_note: decision === 'changes_requested' ? trimmedNote : null,
+      })
+      .eq('id', id)
+      .select('id')
+      .single();
+
+    if (error) {
+      throw new Error(`Impossible d’enregistrer la décision de révision : ${error.message}`);
+    }
+
+    if (!data || typeof data.id !== 'string') {
+      throw new Error('La base de données n’a pas confirmé la décision de révision.');
+    }
   }
 }

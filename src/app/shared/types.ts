@@ -25,6 +25,7 @@ export type OrderStatus =
     | 'approved'
     | 'in_production'
     | 'dispatched';
+export type OrderReviewDecision = 'approved' | 'changes_requested';
 
 export interface OpticianOption {
     id: string;
@@ -71,6 +72,21 @@ export type EyePrescriptionForm = FormGroup<{
     axis: FormControl<number | null>;
     add: FormControl<number | null>;
     pd: FormControl<number | null>;
+}>;
+
+export type OrderPrescriptionForm = FormGroup<{
+    od: EyePrescriptionForm;
+    os: EyePrescriptionForm;
+}>;
+
+export type OrderConfiguratorForm = FormGroup<{
+    opticianId: FormControl<string>;
+    frameType: FormControl<FrameType>;
+    prescription: OrderPrescriptionForm;
+    lensId: FormControl<string>;
+    coatings: FormControl<string[]>;
+    discountPct: FormControl<number>;
+    labNotes: FormControl<string>;
 }>;
 
 export interface CreateOrderInput {
@@ -120,6 +136,16 @@ export interface OrderDetails {
     subtotalTnd: number;
     totalTnd: number;
     labNotes: string;
+    reviewNote: string | null;
+}
+
+export interface OrderEvent {
+    id: string;
+    fromStatus: OrderStatus | null;
+    toStatus: OrderStatus;
+    note: string | null;
+    createdAt: string;
+    actorName: string | null;
 }
 
 export interface FrameTypeOption {

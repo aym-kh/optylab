@@ -1,4 +1,4 @@
-<main class="w-full lg:w-(--max-width) mx-auto mt-12 space-y-8 px-4 font-mono lg:px-0">
+<main class="w-full mx-auto mt-12 space-y-8 px-4 font-mono lg:px-0">
   <a [routerLink]="orderId() ? '/dashboard/optylab/orders' : '/dashboard/home'"
     class="inline-flex items-center gap-2 text-sm text-customText hover:text-black">
     <span aria-hidden="true">←</span>
@@ -31,6 +31,12 @@
   </p>
   }
 
+  @if (errorMessage(); as message) {
+  <p class="border border-solid border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert">
+    {{ message }}
+  </p>
+  }
+
   @if (loadErrorMessage(); as message) {
   <div class="space-y-3 border border-solid border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert">
     <p class="m-0">{{ message }}</p>
@@ -55,319 +61,44 @@
     <button type="button" class="mt-2 underline" (click)="loadOptions()">Recharger le catalogue</button>
   </div>
   } @else {
-  @if (readOnlyOrder(); as currentOrder) {
-  <section class="space-y-5 border border-solid border-customBorder p-4 sm:p-6">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 class="m-0 text-xl font-normal">{{ currentOrder.orderNumber }}</h2>
-        <p class="m-0 mt-1 text-xs text-customText">
-          Créée le {{ formatDate(currentOrder.createdAt) }} · {{ currentOrder.opticianName }}
-        </p>
-      </div>
-      <span class="inline-block border border-solid border-customBorder bg-[#EEEEEE] px-2 py-1 text-xs">
-        {{ statusLabel(currentOrder.status) }}
-      </span>
-    </div>
+  <p-tabs [value]="activeTab()" (valueChange)="setActiveTab($event)">
+    <p-tablist>
+      <p-tab value="info">Info</p-tab>
+      <p-tab value="history">Historique</p-tab>
+      <p-tab value="notes">Notes</p-tab>
+    </p-tablist>
+    <p-tabpanels>
+      <p-tabpanel value="info">
+        <app-order-info-tab [form]="form" [readOnlyOrder]="readOnlyOrder()" [opticians]="opticians()"
+          [lenses]="lenses()" [selectedOptician]="selectedOptician" [selectedLens]="selectedLens"
+          [currentStep]="currentStep()" [maxDiscountPct]="maxDiscountPct" [subtotalTnd]="subtotalTnd"
+          [discountAmountTnd]="discountAmountTnd" [totalTnd]="totalTnd" (nextStep)="goToNextStep()"
+          (previousStep)="goToPreviousStep()" (copyOdToOs)="copyOdToOs()" (toggleCoating)="toggleCoating($event)" />
+      </p-tabpanel>
+      <p-tabpanel value="history">
+        <app-order-history-tab [hasOrder]="order() !== null" [events]="orderEvents()"
+          [errorMessage]="eventsErrorMessage()" />
+      </p-tabpanel>
+      <p-tabpanel value="notes">
+        <app-order-notes-tab [form]="form" [order]="order()" [canEdit]="canEdit()" [isTeamLead]="isTeamLead()"
+          [isReviewing]="isReviewing()" [reviewNote]="reviewNote()" (reviewNoteChange)="reviewNote.set($event)"
+          (reviewDecision)="decideOrder($event)" />
+      </p-tabpanel>
+    </p-tabpanels>
+  </p-tabs>
 
-    <div class="grid gap-5 border-t border-solid border-customBorder pt-5 sm:grid-cols-2">
-      <div class="space-y-1">
-        <h3 class="m-0 text-sm font-semibold">Verres et monture</h3>
-        <p class="m-0 text-sm">{{ currentOrder.lensName }}</p>
-        <p class="m-0 text-xs text-customText">{{ frameLabel(currentOrder.frameType) }}</p>
-        <p class="m-0 text-xs text-customText">
-          {{ currentOrder.coatings.length ? currentOrder.coatings.join(', ') : 'Aucun traitement' }}
-        </p>
-      </div>
-      <div class="space-y-1">
-        <h3 class="m-0 text-sm font-semibold">Tarification</h3>
-        <p class="m-0 text-sm">Remise : {{ currentOrder.discountPct }} %</p>
-        <p class="m-0 text-sm">Total : {{ formatTnd(currentOrder.totalTnd) }}</p>
-      </div>
-    </div>
-
-    <div class="grid gap-4 border-t border-solid border-customBorder pt-5 sm:grid-cols-2">
-      @for (eye of eyes; track eye.key) {
-      <div class="space-y-2">
-        <h3 class="m-0 text-sm font-semibold">{{ eye.label }}</h3>
-        <dl class="grid grid-cols-2 gap-1 text-xs">
-          <dt class="text-customText">Sphère</dt>
-          <dd class="m-0">{{ currentOrder.prescription[eye.key].sph }}</dd>
-          <dt class="text-customText">Cylindre</dt>
-          <dd class="m-0">{{ currentOrder.prescription[eye.key].cyl }}</dd>
-          <dt class="text-customText">Axe</dt>
-          <dd class="m-0">{{ currentOrder.prescription[eye.key].axis }}°</dd>
-          <dt class="text-customText">Addition</dt>
-          <dd class="m-0">{{ currentOrder.prescription[eye.key].add }}</dd>
-          <dt class="text-customText">Écart pupillaire</dt>
-          <dd class="m-0">{{ currentOrder.prescription[eye.key].pd }} mm</dd>
-        </dl>
-      </div>
-      }
-    </div>
-
-    @if (currentOrder.labNotes) {
-    <div class="space-y-1 border-t border-solid border-customBorder pt-4">
-      <h3 class="m-0 text-sm font-semibold">Notes laboratoire</h3>
-      <p class="m-0 whitespace-pre-wrap text-sm">{{ currentOrder.labNotes }}</p>
-    </div>
+  @if (canEdit()) {
+  <div class="flex flex-wrap justify-end gap-2">
+    <button type="button" [disabled]="isSaving()" (click)="saveOrder(false)"
+      class="border border-solid border-customBorder px-4 py-3 text-sm hover:bg-[#EEEEEE] disabled:opacity-50">
+      {{ orderId() ? 'Enregistrer les modifications' : 'Enregistrer le brouillon' }}
+    </button>
+    @if (canSubmitForReview()) {
+    <button type="button" data-testid="submit-order" [disabled]="isSaving()" (click)="saveOrder(true)"
+      class="bg-black px-4 py-3 text-sm text-white hover:bg-zinc-800 disabled:opacity-50">
+      {{ isSaving() ? 'Enregistrement…' : 'Envoyer en révision' }}
+    </button>
     }
-
-    <p class="m-0 border-t border-solid border-customBorder pt-4 text-xs text-customText" role="status">
-      Cette commande n’est pas modifiable depuis cet écran. Seuls les brouillons et les commandes nécessitant des modifications peuvent être édités ou envoyés.
-    </p>
-  </section>
-  } @else {
-  <ol class="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Étapes de la commande">
-    @for (step of steps; track $index) {
-    <li class="flex items-center gap-2 border border-solid border-customBorder p-3"
-      [class.bg-[#EEEEEE]]="$index === currentStep()" [attr.aria-current]="$index === currentStep() ? 'step' : null">
-      <span
-        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-solid border-customBorder text-xs"
-        [class.bg-black]="$index === currentStep()" [class.text-white]="$index === currentStep()">
-        {{ $index + 1 }}
-      </span>
-      <span class="min-w-0">
-        <span class="block truncate text-xs font-semibold">{{ step.title }}</span>
-        <span class="hidden text-[10px] text-customText sm:block">{{ step.caption }}</span>
-      </span>
-    </li>
-    }
-  </ol>
-
-  @if (errorMessage(); as message) {
-  <p class="border border-solid border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert">
-    {{ message }}
-  </p>
-  }
-
-  <div class="grid items-start gap-6 lg:grid-cols-[1.45fr_0.85fr]">
-    <form [formGroup]="form" class="min-w-0 space-y-5" novalidate>
-      <section class="space-y-5 border border-solid border-customBorder p-4 sm:p-6">
-        @switch (currentStep()) {
-        @case (0) {
-        <div class="space-y-1">
-          <h2 class="m-0 text-xl font-normal">Client et monture</h2>
-          <p class="m-0 text-xs text-customText">Sélectionnez le cabinet qui passe la commande.</p>
-        </div>
-
-        <div class="space-y-2">
-          <label for="opticianId" class="block text-sm">Opticien <span aria-hidden="true">*</span></label>
-          <select id="opticianId" formControlName="opticianId"
-            class="w-full border border-solid border-customBorder bg-white p-3 text-sm focus:border-black focus:outline-none">
-            <option value="" disabled>Choisir un opticien</option>
-            @for (optician of opticians(); track optician.id) {
-            <option [value]="optician.id">
-              {{ optician.accountCode }} · {{ optician.name }} — {{ optician.city }}
-            </option>
-            }
-          </select>
-          @if (shouldShowError(form.controls.opticianId)) {
-          <p class="m-0 text-xs text-red-700">{{ errorFor(form.controls.opticianId) }}</p>
-          }
-        </div>
-
-        <fieldset class="space-y-3 border-0 p-0">
-          <legend class="text-sm">Type de monture</legend>
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            @for (frame of frameTypes; track frame.value) {
-            <label class="flex cursor-pointer items-center gap-2 border border-solid border-customBorder p-3 text-sm"
-              [class.bg-[#EEEEEE]]="form.controls.frameType.value === frame.value">
-              <input type="radio" formControlName="frameType" [value]="frame.value" />
-              {{ frame.label }}
-            </label>
-            }
-          </div>
-        </fieldset>
-        }
-
-        @case (1) {
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="space-y-1">
-            <h2 class="m-0 text-xl font-normal">Prescription</h2>
-            <p class="m-0 text-xs text-customText">Saisissez les valeurs pour chaque œil.</p>
-          </div>
-          <button type="button" class="border border-solid border-customBorder px-3 py-2 text-xs hover:bg-[#EEEEEE]"
-            (click)="copyOdToOs()">
-            Copier OD → OS
-          </button>
-        </div>
-
-        <div formGroupName="prescription" class="grid gap-4 sm:grid-cols-2">
-          @for (eye of eyes; track eye.key) {
-          <fieldset [formGroupName]="eye.key" class="space-y-3 border border-solid border-customBorder p-3">
-            <legend class="px-1 text-sm font-semibold">{{ eye.label }}</legend>
-            @for (field of prescriptionFields; track field.key) {
-            <div class="space-y-1">
-              <label [for]="eye.key + '-' + field.key" class="block text-xs text-customText">{{ field.label }}</label>
-              <input type="number" [id]="eye.key + '-' + field.key" [formControlName]="field.key" [attr.min]="field.min"
-                [attr.max]="field.max" [attr.step]="field.step" required
-                class="w-full border border-solid border-customBorder bg-white px-3 py-2 text-sm focus:border-black focus:outline-none" />
-              @if (shouldShowError(form.controls.prescription.controls[eye.key].controls[field.key])) {
-              <p class="m-0 text-[11px] text-red-700">
-                {{ errorFor(form.controls.prescription.controls[eye.key].controls[field.key]) }}
-              </p>
-              }
-            </div>
-            }
-          </fieldset>
-          }
-        </div>
-        }
-
-        @case (2) {
-        <div class="space-y-1">
-          <h2 class="m-0 text-xl font-normal">Verres et traitements</h2>
-          <p class="m-0 text-xs text-customText">Le tarif affiché est celui de la paire, avant remise.</p>
-        </div>
-
-        <fieldset class="space-y-3 border-0 p-0">
-          <legend class="text-sm">Catalogue de verres</legend>
-          <div class="space-y-2">
-            @for (lens of lenses(); track lens.id) {
-            <button type="button"
-              class="w-full border border-solid border-customBorder p-3 text-left hover:bg-[#EEEEEE]"
-              [class.border-black]="form.controls.lensId.value === lens.id"
-              [class.bg-[#EEEEEE]]="form.controls.lensId.value === lens.id"
-              [attr.aria-pressed]="form.controls.lensId.value === lens.id"
-              (click)="form.controls.lensId.setValue(lens.id); form.controls.lensId.markAsTouched()">
-              <span class="flex flex-wrap items-start justify-between gap-2">
-                <span>
-                  <span class="block text-sm font-semibold">{{ lens.name }}</span>
-                  <span class="block text-xs text-customText">
-                    {{ lens.sku }} · {{ designLabel(lens.designType) }} · indice {{ lens.refractiveIndex }}
-                  </span>
-                </span>
-                <span class="text-sm">{{ formatTnd(lens.basePriceTnd) }}</span>
-              </span>
-              <span class="mt-2 block text-[11px] text-customText">Délai indicatif : {{ lens.leadTimeHours }} h</span>
-            </button>
-            }
-          </div>
-          @if (shouldShowError(form.controls.lensId)) {
-          <p class="m-0 text-xs text-red-700">{{ errorFor(form.controls.lensId) }}</p>
-          }
-        </fieldset>
-
-        <fieldset class="space-y-3 border-0 p-0">
-          <legend class="text-sm">Traitements souhaités <span class="text-customText">(facultatif)</span></legend>
-          <div class="grid gap-2 sm:grid-cols-2">
-            @for (coating of coatingOptions; track coating.value) {
-            <label class="flex cursor-pointer items-start gap-2 border border-solid border-customBorder p-3">
-              <input type="checkbox" [checked]="hasCoating(coating.value)" (change)="toggleCoating(coating.value)"
-                class="mt-1 accent-black" />
-              <span>
-                <span class="block text-xs font-semibold">{{ coating.label }}</span>
-                <span class="block text-[10px] text-customText">{{ coating.detail }}</span>
-              </span>
-            </label>
-            }
-          </div>
-        </fieldset>
-        }
-
-        @case (3) {
-        <div class="space-y-1">
-          <h2 class="m-0 text-xl font-normal">Tarification et notes</h2>
-          <p class="m-0 text-xs text-customText">La remise maximale pour votre rôle est de {{ maxDiscountPct }} %.</p>
-        </div>
-
-        <div class="space-y-2">
-          <label for="discountPct" class="block text-sm">Remise commerciale (%)</label>
-          <input id="discountPct" type="number" formControlName="discountPct" min="0" [max]="maxDiscountPct" step="0.01"
-            class="w-full border border-solid border-customBorder bg-white px-3 py-2 text-sm focus:border-black focus:outline-none" />
-          @if (shouldShowError(form.controls.discountPct)) {
-          <p class="m-0 text-xs text-red-700">{{ errorFor(form.controls.discountPct) }}</p>
-          }
-        </div>
-
-        <div class="space-y-2">
-          <label for="labNotes" class="block text-sm">Notes pour le laboratoire</label>
-          <textarea id="labNotes" formControlName="labNotes" rows="4" maxlength="1000"
-            placeholder="Précisions utiles pour la fabrication…"
-            class="w-full resize-y border border-solid border-customBorder bg-white p-3 text-sm focus:border-black focus:outline-none"></textarea>
-          @if (shouldShowError(form.controls.labNotes)) {
-          <p class="m-0 text-xs text-red-700">{{ errorFor(form.controls.labNotes) }}</p>
-          }
-        </div>
-        }
-        }
-      </section>
-
-      <div class="flex items-center justify-between gap-3">
-        @if (currentStep() > 0) {
-        <button type="button" class="border border-solid border-customBorder px-4 py-3 text-sm hover:bg-[#EEEEEE]"
-          (click)="goToPreviousStep()">
-          Précédent
-        </button>
-        } @else {
-        <span></span>
-        }
-
-        @if (currentStep() < steps.length - 1) { <button type="button" data-testid="next-step" (click)="goToNextStep()"
-          class="bg-black px-5 py-3 text-sm text-white hover:bg-zinc-800">
-          Continuer
-          </button>
-          } @else {
-          <div class="flex flex-wrap justify-end gap-2">
-            <button type="button" [disabled]="isSaving()" (click)="saveOrder(false)"
-              class="border border-solid border-customBorder px-4 py-3 text-sm hover:bg-[#EEEEEE] disabled:opacity-50">
-              Enregistrer le brouillon
-            </button>
-            <button type="button" data-testid="submit-order" [disabled]="isSaving()" (click)="saveOrder(true)"
-              class="bg-black px-4 py-3 text-sm text-white hover:bg-zinc-800 disabled:opacity-50">
-              {{ isSaving() ? 'Enregistrement…' : 'Envoyer en révision' }}
-            </button>
-          </div>
-          }
-      </div>
-    </form>
-
-    <aside class="space-y-4 border border-solid border-customBorder bg-[#EEEEEE] p-4 sm:p-5 lg:sticky lg:top-8">
-      <div class="space-y-1">
-        <small class="text-xs text-customText">RÉCAPITULATIF</small>
-        <h2 class="m-0 text-lg font-normal">Votre commande</h2>
-      </div>
-
-      @if (selectedOptician; as optician) {
-      <div class="border-b border-solid border-customBorder pb-3 text-xs">
-        <p class="m-0 font-semibold">{{ optician.name }}</p>
-        <p class="m-0 text-customText">{{ optician.accountCode }} · {{ optician.city }}</p>
-      </div>
-      } @else {
-      <p class="m-0 border-b border-solid border-customBorder pb-3 text-xs text-customText">Aucun opticien sélectionné
-      </p>
-      }
-
-      @if (selectedLens; as lens) {
-      <div class="space-y-1 border-b border-solid border-customBorder pb-3 text-xs">
-        <p class="m-0 font-semibold">{{ lens.name }}</p>
-        <p class="m-0 text-customText">{{ designLabel(lens.designType) }} · indice {{ lens.refractiveIndex }}</p>
-        <p class="m-0 text-customText">{{ lens.leadTimeHours }} h de délai indicatif</p>
-      </div>
-      } @else {
-      <p class="m-0 border-b border-solid border-customBorder pb-3 text-xs text-customText">Aucun verre sélectionné</p>
-      }
-
-      <dl class="space-y-2 text-xs">
-        <div class="flex justify-between gap-3">
-          <dt class="text-customText">Paire de verres</dt>
-          <dd class="m-0">{{ formatTnd(subtotalTnd) }}</dd>
-        </div>
-        <div class="flex justify-between gap-3">
-          <dt class="text-customText">Remise ({{ form.controls.discountPct.value }} %)</dt>
-          <dd class="m-0">− {{ formatTnd(discountAmountTnd) }}</dd>
-        </div>
-        <div class="flex justify-between gap-3 border-t border-solid border-customBorder pt-3 text-sm font-semibold">
-          <dt>Total estimé</dt>
-          <dd class="m-0">{{ formatTnd(totalTnd) }}</dd>
-        </div>
-      </dl>
-
-      <p class="m-0 text-[10px] leading-relaxed text-customText">
-        Le montant est calculé à partir du prix de base du verre sélectionné. Les traitements et la monture sont
-        transmis au laboratoire.
-      </p>
-    </aside>
   </div>
   }
   }

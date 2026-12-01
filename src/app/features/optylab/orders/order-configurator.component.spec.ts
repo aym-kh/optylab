@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { AuthStore } from '../../../core/auth/auth.store';
 import type {
+  AuthUser,
   LensOption,
   OpticianOption,
   OrderOptions,
@@ -14,11 +15,14 @@ import { OrderConfiguratorComponent } from './order-configurator.component';
 describe('OrderConfiguratorComponent', () => {
   let fixture: ComponentFixture<OrderConfiguratorComponent>;
   const routeState: { id: string | null } = { id: null };
+  let authUser: WritableSignal<AuthUser>;
   let ordersService: {
     loadOptions: ReturnType<typeof vi.fn>;
     loadOrder: ReturnType<typeof vi.fn>;
+    loadOrderEvents: ReturnType<typeof vi.fn>;
     createOrder: ReturnType<typeof vi.fn>;
     updateOrder: ReturnType<typeof vi.fn>;
+    reviewOrder: ReturnType<typeof vi.fn>;
   };
 
   const optician: OpticianOption = {
@@ -40,11 +44,23 @@ describe('OrderConfiguratorComponent', () => {
   };
 
   beforeEach(async () => {
+    vi.stubGlobal('ResizeObserver', class {
+      observe(_target: Element): void {}
+      unobserve(_target: Element): void {}
+      disconnect(): void {}
+    });
     routeState.id = null;
+    authUser = signal<AuthUser>({
+      id: 'agent-1',
+      email: 'sarah.sales@optiflow.demo',
+      full_name: 'Sarah Sales',
+      role: 'sales_agent',
+    });
     const options: OrderOptions = { opticians: [optician], lenses: [lens] };
     ordersService = {
       loadOptions: vi.fn().mockResolvedValue(options),
       loadOrder: vi.fn(),
+      loadOrderEvents: vi.fn().mockResolvedValue([]),
       createOrder: vi.fn().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'ORD-2026-1234',
@@ -55,6 +71,7 @@ describe('OrderConfiguratorComponent', () => {
         orderNumber: 'ORD-2026-1234',
         submitted: true,
       }),
+      reviewOrder: vi.fn().mockResolvedValue(undefined),
     };
 
     await TestBed.configureTestingModule({
@@ -63,12 +80,7 @@ describe('OrderConfiguratorComponent', () => {
         {
           provide: AuthStore,
           useValue: {
-            user: signal({
-              id: 'agent-1',
-              email: 'sarah.sales@optiflow.demo',
-              full_name: 'Sarah Sales',
-              role: 'sales_agent',
-            }),
+            user: authUser,
           },
         },
         { provide: OrdersService, useValue: ordersService },
@@ -91,6 +103,10 @@ describe('OrderConfiguratorComponent', () => {
     await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance.isLoading()).toBe(false));
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('loads the optician choices and catalog data', () => {
@@ -172,8 +188,8 @@ describe('OrderConfiguratorComponent', () => {
       subtotalTnd: 100,
       totalTnd: 100,
       labNotes: '',
+      reviewNote: null,
     });
-
     fixture.componentInstance.ngOnInit();
     await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance.isLoading()).toBe(false));
@@ -196,5 +212,108 @@ describe('OrderConfiguratorComponent', () => {
       expect.objectContaining({ opticianId: optician.id, totalTnd: 100 }),
       true,
     );
+  });
+
+  it('lets a Team Lead request changes with a required note', async () => {
+    authUser.set({
+      id: 'lead-1',
+      email: 'nadia.lead@optiflow.demo',
+      full_name: 'Nadia Lead',
+      role: 'team_lead',
+    });
+    routeState.id = 'order-1';
+    ordersService.loadOrder.mockResolvedValue({
+      id: 'order-1',
+      orderNumber: 'ORD-2026-1234',
+      status: 'submitted',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      opticianId: optician.id,
+      opticianName: optician.name,
+      lensId: lens.id,
+      lensName: lens.name,
+      frameType: 'full_rim',
+      prescription: {
+        od: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+        os: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+      },
+      coatings: [],
+      discountPct: 0,
+      subtotalTnd: 100,
+      totalTnd: 100,
+      labNotes: '',
+      reviewNote: null,
+    });
+    ordersService.loadOrderEvents.mockResolvedValue([{
+      id: 'event-1',
+      fromStatus: 'draft',
+      toStatus: 'submitted',
+      note: null,
+      createdAt: '2026-12-01T10:30:00.000Z',
+      actorName: 'Sarah Sales',
+    }]);
+
+    fixture.componentInstance.ngOnInit();
+    await vi.waitFor(() => expect(fixture.componentInstance.isLoading()).toBe(false));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.canEdit()).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="review-actions"]')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Sarah Sales');
+
+    fixture.nativeElement.querySelector('[data-testid="request-changes"]').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Ajoutez un commentaire');
+    expect(ordersService.reviewOrder).not.toHaveBeenCalled();
+
+    const note = fixture.nativeElement.querySelector('#reviewNote') as HTMLTextAreaElement;
+    note.value = 'Veuillez corriger la prescription OD.';
+    note.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('[data-testid="request-changes"]').click();
+    await vi.waitFor(() => expect(ordersService.reviewOrder).toHaveBeenCalled());
+
+    expect(ordersService.reviewOrder).toHaveBeenCalledWith(
+      'order-1',
+      'changes_requested',
+      'Veuillez corriger la prescription OD.',
+    );
+    await vi.waitFor(() => expect(fixture.componentInstance.isReviewing()).toBe(false));
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('[data-testid="approve-order"]').click();
+    await vi.waitFor(() => expect(ordersService.reviewOrder).toHaveBeenCalledTimes(2));
+    expect(ordersService.reviewOrder).toHaveBeenLastCalledWith('order-1', 'approved', '');
+  });
+
+  it('does not expose review actions to Sales Agents', async () => {
+    routeState.id = 'order-1';
+    ordersService.loadOrder.mockResolvedValue({
+      id: 'order-1',
+      orderNumber: 'ORD-2026-1234',
+      status: 'submitted',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      opticianId: optician.id,
+      opticianName: optician.name,
+      lensId: lens.id,
+      lensName: lens.name,
+      frameType: 'full_rim',
+      prescription: {
+        od: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+        os: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+      },
+      coatings: [],
+      discountPct: 0,
+      subtotalTnd: 100,
+      totalTnd: 100,
+      labNotes: '',
+      reviewNote: null,
+    });
+
+    fixture.componentInstance.ngOnInit();
+    await vi.waitFor(() => expect(fixture.componentInstance.isLoading()).toBe(false));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="review-actions"]')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('n’est pas modifiable');
   });
 });

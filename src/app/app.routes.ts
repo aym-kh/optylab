@@ -35,7 +35,7 @@ export const routes: Routes = [
                 path: '',
                 pathMatch: 'full',
                 loadComponent: () =>
-                  import('./features/optylab/orders/orders-list.component').then(
+                  import('./features/optylab/orders-list/orders-list.component').then(
                     ({ OrdersListComponent }) => OrdersListComponent,
                   ),
               },

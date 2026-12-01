@@ -1,4 +1,4 @@
-<main class="w-full lg:w-(--max-width) mx-auto mt-12 space-y-8 px-4 font-mono lg:px-0">
+<main class="w-full mx-auto mt-12 space-y-8 px-4 font-mono lg:px-0">
   <a routerLink="/dashboard/home" class="inline-flex items-center gap-2 text-sm text-customText hover:text-black">
     <span aria-hidden="true">←</span>
     Retour aux applications
@@ -50,9 +50,8 @@
     </div>
 
     <div class="overflow-x-auto border border-solid border-customBorder">
-      <p-table [value]="filteredOrders()" [paginator]="filteredOrders().length > 10" [rows]="10"
-        [rowHover]="true" [sortField]="'createdAt'" [sortOrder]="-1"
-        [showCurrentPageReport]="filteredOrders().length > 10"
+      <p-table [value]="filteredOrders()" [paginator]="filteredOrders().length > 10" [rows]="10" [rowHover]="true"
+        [sortField]="'createdAt'" [sortOrder]="-1" [showCurrentPageReport]="filteredOrders().length > 10"
         [tableStyle]="{ 'min-width': '680px' }"
         currentPageReportTemplate="Affichage {first} à {last} sur {totalRecords}">
         <ng-template #header>
