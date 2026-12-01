@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Button } from 'primeng/button';
+import { Tooltip } from 'primeng/tooltip';
 import { AuthStore } from '../../core/auth/auth.store';
 import { USER_ROLE_LABELS } from '../../shared/const';
 import type { UserRole } from '../../shared/types';
@@ -8,17 +9,16 @@ import { toErrorMessage } from '../../util/helpers';
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [Button],
+  imports: [Button, RouterLink, RouterOutlet, Tooltip],
   templateUrl: './dashboard-page.component.html',
   styleUrl: './dashboard-page.component.css',
 })
 export class DashboardPageComponent {
-
   readonly authStore = inject(AuthStore);
   private readonly router = inject(Router);
 
   protected navigationItems: any[] = [
-    { label: 'Acceuil', icon: 'pi pi-home', routerLink: '/home', command: () => null, ownerOnly: false },
+    { label: 'Acceuil', icon: 'pi pi-home', routerLink: '/dashboard/home', command: () => null, ownerOnly: false },
     { label: 'Dossiers', icon: 'pi pi-folder', routerLink: null, command: () => { } },
     { label: 'personnaliser', icon: 'pi pi-sparkles', routerLink: null, command: () => { } },
     { label: 'Déconnexion', icon: 'pi pi-power-off', routerLink: null, command: () => { } },

@@ -22,15 +22,24 @@
 
     <div class="miniGrid">
         @for( item of cards; track $index){
-        <div class="flex flex-col items-center justify-center gap-2 text-center cursor-pointer group"
-            (click)="navigate(item.path, item.queries)">
+        <button type="button"
+            class="flex flex-col items-center justify-center gap-2 text-center border-0 bg-transparent cursor-pointer group"
+            (click)="showDemoDialog()">
             <div class="p-3 bg-[#EEEEEE] rounded-xl border border-solid border-zinc-300">
                 <img [src]="item.icon.path" [alt]="item.icon.alt" class="object-contain w-16 h-16 group-hover:scale-110"
                     width="64" />
             </div>
-            <span className="text-xs font-thin text-black capitalize">{{item.title}}</span>
-        </div>
+            <span class="text-xs font-thin text-black capitalize">{{item.title}}</span>
+        </button>
         }
     </div>
 
 </section>
+
+<p-dialog header="Accès indisponible" [visible]="isDemoDialogVisible()"
+    (visibleChange)="isDemoDialogVisible.set($event)" [modal]="true" [draggable]="false" [resizable]="false">
+    <p>Cette application est une démonstration et n'est pas connectée à VAGA. Vous ne pouvez donc pas accéder à ce module.</p>
+    <ng-template #footer>
+        <p-button label="Compris" (click)="isDemoDialogVisible.set(false)" />
+    </ng-template>
+</p-dialog>
