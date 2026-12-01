@@ -47,6 +47,59 @@ describe('OrdersService', () => {
     );
   });
 
+  it('loads order details for the edit screen', async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        id: 'order-1',
+        order_number: 'ORD-2026-1001',
+        status: 'draft',
+        created_at: '2026-12-01T10:00:00.000Z',
+        optician_id: 'optician-1',
+        lens_id: 'lens-1',
+        frame_type: 'full_rim',
+        prescription: {
+          od: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+          os: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+        },
+        coatings: ['anti_reflective'],
+        discount_pct: '10.00',
+        subtotal_tnd: '100.000',
+        total_tnd: '90.000',
+        lab_notes: 'Handle with care',
+        opticians: { name: 'Optique El Medina' },
+        lens_catalog: { name: 'AeroPro Single Vision' },
+      },
+      error: null,
+    });
+    const eq = vi.fn().mockReturnValue({ maybeSingle });
+    const select = vi.fn().mockReturnValue({ eq });
+    const client = {
+      from: vi.fn().mockReturnValue({ select }),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        OrdersService,
+        { provide: SupabaseService, useValue: { client } },
+      ],
+    });
+
+    const service = TestBed.inject(OrdersService);
+    await expect(service.loadOrder('order-1')).resolves.toEqual(
+      expect.objectContaining({
+        id: 'order-1',
+        orderNumber: 'ORD-2026-1001',
+        status: 'draft',
+        opticianId: 'optician-1',
+        lensId: 'lens-1',
+        discountPct: 10,
+        totalTnd: 90,
+        labNotes: 'Handle with care',
+      }),
+    );
+    expect(eq).toHaveBeenCalledWith('id', 'order-1');
+  });
+
   it('creates a draft first, then submits it for review', async () => {
     const single = vi.fn().mockResolvedValue({
       data: { id: 'order-1', order_number: 'ORD-2026-ABCD1234' },
@@ -100,5 +153,57 @@ describe('OrdersService', () => {
       orderNumber: 'ORD-2026-ABCD1234',
       submitted: true,
     });
+  });
+
+  it('updates an existing order and changes its status when submitting', async () => {
+    const single = vi.fn().mockResolvedValue({
+      data: { id: 'order-1', order_number: 'ORD-2026-1001' },
+      error: null,
+    });
+    const select = vi.fn().mockReturnValue({ single });
+    const eq = vi.fn().mockReturnValue({ select });
+    const update = vi.fn().mockReturnValue({ eq });
+    const client = {
+      from: vi.fn().mockReturnValue({ update }),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        OrdersService,
+        { provide: SupabaseService, useValue: { client } },
+      ],
+    });
+
+    const service = TestBed.inject(OrdersService);
+    await expect(service.updateOrder(
+      'order-1',
+      {
+        opticianId: 'optician-1',
+        lensId: 'lens-1',
+        frameType: 'full_rim',
+        prescription: {
+          od: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+          os: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+        },
+        coatings: ['anti_reflective'],
+        discountPct: 10,
+        subtotalTnd: 100,
+        totalTnd: 90,
+        labNotes: '',
+      },
+      true,
+    )).resolves.toEqual({
+      id: 'order-1',
+      orderNumber: 'ORD-2026-1001',
+      submitted: true,
+    });
+
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      optician_id: 'optician-1',
+      status: 'submitted',
+      discount_pct: 10,
+      total_tnd: 90,
+    }));
+    expect(eq).toHaveBeenCalledWith('id', 'order-1');
   });
 });

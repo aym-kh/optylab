@@ -53,6 +53,7 @@ describe('OrdersListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('ORD-2026-1001');
     expect(fixture.nativeElement.textContent).toContain('Optique El Medina');
     expect(fixture.nativeElement.querySelector('a[href="/dashboard/optylab/orders/new"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('a[href="/dashboard/optylab/orders/order-1"]')).toBeTruthy();
   });
 
   it('filters the table by order number', () => {

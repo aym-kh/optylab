@@ -2,10 +2,12 @@ import { AbstractControl, ValidatorFn } from '@angular/forms';
 import { USER_ROLES } from '../shared/const';
 import type {
     ErrorDetails,
+    FrameType,
     LensDesignType,
     LensOption,
     OpticianOption,
     OpticianTier,
+    OrderDetails,
     OrderStatus,
     OrderSummary,
     PrescriptionEye,
@@ -81,6 +83,55 @@ export function parseOrderSummaries(data: unknown): OrderSummary[] {
             lensName: relatedName(row['lens_catalog']) ?? 'Verre archivé ou indisponible',
         };
     });
+}
+
+export function parseOrderDetails(data: unknown): OrderDetails {
+      if (!isRecord(data)) {
+          throw new Error('La réponse de la commande est invalide.');
+      }
+
+      const discountPct = parseDatabaseNumber(data['discount_pct']);
+      const subtotalTnd = parseDatabaseNumber(data['subtotal_tnd']);
+      const totalTnd = parseDatabaseNumber(data['total_tnd']);
+      const prescription = parsePrescription(data['prescription']);
+
+      if (
+          typeof data['id'] !== 'string'
+          || typeof data['order_number'] !== 'string'
+          || !isOrderStatus(data['status'])
+          || typeof data['created_at'] !== 'string'
+          || !Number.isFinite(Date.parse(data['created_at']))
+          || typeof data['optician_id'] !== 'string'
+          || typeof data['lens_id'] !== 'string'
+          || !isFrameType(data['frame_type'])
+          || !Array.isArray(data['coatings'])
+          || !data['coatings'].every((coating: unknown) => typeof coating === 'string')
+          || discountPct === null
+          || subtotalTnd === null
+          || totalTnd === null
+          || (data['lab_notes'] !== null && typeof data['lab_notes'] !== 'string')
+          || !prescription
+      ) {
+          throw new Error('Une commande retournée par la base de données est invalide.');
+      }
+
+      return {
+          id: data['id'],
+          orderNumber: data['order_number'],
+          status: data['status'],
+          createdAt: data['created_at'],
+          opticianId: data['optician_id'],
+          opticianName: relatedName(data['opticians']) ?? 'Opticien indisponible',
+          lensId: data['lens_id'],
+          lensName: relatedName(data['lens_catalog']) ?? 'Verre archivé ou indisponible',
+          frameType: data['frame_type'],
+          prescription,
+          coatings: data['coatings'],
+          discountPct,
+          subtotalTnd,
+          totalTnd,
+          labNotes: typeof data['lab_notes'] === 'string' ? data['lab_notes'] : '',
+      };
 }
 
 export function parseOpticians(data: unknown): OpticianOption[] {
@@ -233,6 +284,15 @@ export function lensDesignLabel(design: LensDesignType): string {
     return labels[design];
 }
 
+export function frameTypeLabel(frameType: FrameType): string {
+    const labels: Record<FrameType, string> = {
+        full_rim: 'Cerclée',
+        semi_rimless: 'Demi-cerclée',
+        rimless: 'Percée',
+    };
+    return labels[frameType];
+}
+
 export function orderStatusLabel(status: OrderStatus): string {
     const labels: Record<OrderStatus, string> = {
         draft: 'Brouillon',
@@ -293,6 +353,46 @@ function isOrderStatus(value: unknown): value is OrderStatus {
         || value === 'approved'
         || value === 'in_production'
         || value === 'dispatched';
+}
+
+function isFrameType(value: unknown): value is FrameType {
+    return value === 'full_rim' || value === 'semi_rimless' || value === 'rimless';
+}
+
+function parseDatabaseNumber(value: unknown): number | null {
+    const parsed = typeof value === 'number'
+        ? value
+        : typeof value === 'string' && value.trim() !== ''
+            ? Number(value)
+            : Number.NaN;
+    return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parsePrescription(value: unknown): OrderDetails['prescription'] | null {
+    if (!isRecord(value)) {
+        return null;
+    }
+
+    const od = parsePrescriptionEye(value['od']);
+    const os = parsePrescriptionEye(value['os']);
+    return od && os ? { od, os } : null;
+}
+
+function parsePrescriptionEye(value: unknown): PrescriptionEye | null {
+    if (!isRecord(value)) {
+        return null;
+    }
+
+    const sph = parseDatabaseNumber(value['sph']);
+    const cyl = parseDatabaseNumber(value['cyl']);
+    const axis = parseDatabaseNumber(value['axis']);
+    const add = parseDatabaseNumber(value['add']);
+    const pd = parseDatabaseNumber(value['pd']);
+    if (sph === null || cyl === null || axis === null || add === null || pd === null) {
+        return null;
+    }
+
+    return { sph, cyl, axis, add, pd };
 }
 
 function requiredNumber(value: number | null): number {

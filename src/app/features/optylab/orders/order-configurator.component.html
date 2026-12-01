@@ -1,14 +1,27 @@
 <main class="w-full lg:w-(--max-width) mx-auto mt-12 space-y-8 px-4 font-mono lg:px-0">
-  <a routerLink="/dashboard/home" class="inline-flex items-center gap-2 text-sm text-customText hover:text-black">
+  <a [routerLink]="orderId() ? '/dashboard/optylab/orders' : '/dashboard/home'"
+    class="inline-flex items-center gap-2 text-sm text-customText hover:text-black">
     <span aria-hidden="true">←</span>
-    Retour aux applications
+    {{ orderId() ? 'Retour aux commandes' : 'Retour aux applications' }}
   </a>
 
   <header class="space-y-3">
-    <small class="font-thin text-customText">OPTYLAB · NOUVELLE COMMANDE</small>
-    <h1 class="m-0 text-4xl font-normal leading-tight">Configurer une commande</h1>
+    <small class="font-thin text-customText">
+      OPTYLAB · {{ orderId() ? 'COMMANDE' : 'NOUVELLE COMMANDE' }}
+    </small>
+    <h1 class="m-0 text-4xl font-normal leading-tight">
+      @if (order(); as currentOrder) {
+      {{ readOnlyOrder() ? 'Commande ' + currentOrder.orderNumber : 'Modifier ' + currentOrder.orderNumber }}
+      } @else {
+      Configurer une commande
+      }
+    </h1>
     <p class="max-w-125 m-0 text-sm text-customText">
+      @if (readOnlyOrder()) {
+      Consultez les détails et le statut de cette commande.
+      } @else {
       Renseignez la prescription et choisissez les verres pour préparer votre commande laboratoire.
+      }
     </p>
   </header>
 
@@ -27,7 +40,7 @@
   <p class="border border-solid border-customBorder p-6 text-sm text-customText" role="status">
     Chargement des opticiens et du catalogue…
   </p>
-  } @else if (opticians().length === 0 || lenses().length === 0) {
+  } @else if (!order() && (opticians().length === 0 || lenses().length === 0)) {
   <div class="space-y-2 border border-solid border-customBorder bg-[#EEEEEE] p-6 text-sm" role="status">
     <p class="m-0 font-semibold">Le configurateur n’est pas encore prêt.</p>
     <p class="m-0 text-customText">
@@ -41,6 +54,68 @@
     </p>
     <button type="button" class="mt-2 underline" (click)="loadOptions()">Recharger le catalogue</button>
   </div>
+  } @else {
+  @if (readOnlyOrder(); as currentOrder) {
+  <section class="space-y-5 border border-solid border-customBorder p-4 sm:p-6">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 class="m-0 text-xl font-normal">{{ currentOrder.orderNumber }}</h2>
+        <p class="m-0 mt-1 text-xs text-customText">
+          Créée le {{ formatDate(currentOrder.createdAt) }} · {{ currentOrder.opticianName }}
+        </p>
+      </div>
+      <span class="inline-block border border-solid border-customBorder bg-[#EEEEEE] px-2 py-1 text-xs">
+        {{ statusLabel(currentOrder.status) }}
+      </span>
+    </div>
+
+    <div class="grid gap-5 border-t border-solid border-customBorder pt-5 sm:grid-cols-2">
+      <div class="space-y-1">
+        <h3 class="m-0 text-sm font-semibold">Verres et monture</h3>
+        <p class="m-0 text-sm">{{ currentOrder.lensName }}</p>
+        <p class="m-0 text-xs text-customText">{{ frameLabel(currentOrder.frameType) }}</p>
+        <p class="m-0 text-xs text-customText">
+          {{ currentOrder.coatings.length ? currentOrder.coatings.join(', ') : 'Aucun traitement' }}
+        </p>
+      </div>
+      <div class="space-y-1">
+        <h3 class="m-0 text-sm font-semibold">Tarification</h3>
+        <p class="m-0 text-sm">Remise : {{ currentOrder.discountPct }} %</p>
+        <p class="m-0 text-sm">Total : {{ formatTnd(currentOrder.totalTnd) }}</p>
+      </div>
+    </div>
+
+    <div class="grid gap-4 border-t border-solid border-customBorder pt-5 sm:grid-cols-2">
+      @for (eye of eyes; track eye.key) {
+      <div class="space-y-2">
+        <h3 class="m-0 text-sm font-semibold">{{ eye.label }}</h3>
+        <dl class="grid grid-cols-2 gap-1 text-xs">
+          <dt class="text-customText">Sphère</dt>
+          <dd class="m-0">{{ currentOrder.prescription[eye.key].sph }}</dd>
+          <dt class="text-customText">Cylindre</dt>
+          <dd class="m-0">{{ currentOrder.prescription[eye.key].cyl }}</dd>
+          <dt class="text-customText">Axe</dt>
+          <dd class="m-0">{{ currentOrder.prescription[eye.key].axis }}°</dd>
+          <dt class="text-customText">Addition</dt>
+          <dd class="m-0">{{ currentOrder.prescription[eye.key].add }}</dd>
+          <dt class="text-customText">Écart pupillaire</dt>
+          <dd class="m-0">{{ currentOrder.prescription[eye.key].pd }} mm</dd>
+        </dl>
+      </div>
+      }
+    </div>
+
+    @if (currentOrder.labNotes) {
+    <div class="space-y-1 border-t border-solid border-customBorder pt-4">
+      <h3 class="m-0 text-sm font-semibold">Notes laboratoire</h3>
+      <p class="m-0 whitespace-pre-wrap text-sm">{{ currentOrder.labNotes }}</p>
+    </div>
+    }
+
+    <p class="m-0 border-t border-solid border-customBorder pt-4 text-xs text-customText" role="status">
+      Cette commande n’est pas modifiable depuis cet écran. Seuls les brouillons et les commandes nécessitant des modifications peuvent être édités ou envoyés.
+    </p>
+  </section>
   } @else {
   <ol class="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Étapes de la commande">
     @for (step of steps; track $index) {
@@ -294,5 +369,6 @@
       </p>
     </aside>
   </div>
+  }
   }
 </main>

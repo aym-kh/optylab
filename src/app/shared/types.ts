@@ -104,6 +104,24 @@ export interface OrderSummary {
     lensName: string;
 }
 
+export interface OrderDetails {
+    id: string;
+    orderNumber: string;
+    status: OrderStatus;
+    createdAt: string;
+    opticianId: string;
+    opticianName: string;
+    lensId: string;
+    lensName: string;
+    frameType: FrameType;
+    prescription: CreateOrderInput['prescription'];
+    coatings: string[];
+    discountPct: number;
+    subtotalTnd: number;
+    totalTnd: number;
+    labNotes: string;
+}
+
 export interface FrameTypeOption {
     value: FrameType;
     label: string;

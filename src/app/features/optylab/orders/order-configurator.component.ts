@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import {
   AbstractControl,
   FormControl,
@@ -6,22 +6,26 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
   CreateOrderInput,
   EyePrescriptionForm,
   FrameType,
   FrameTypeOption,
   LensOption,
+  OrderDetails,
   OpticianOption,
 } from '../../../shared/types';
 import {
   controlErrorMessage,
+  formatOrderDate,
   formatTnd as formatTndHelper,
+  frameTypeLabel,
   hundredthStepValidator,
   integerValidator,
   lensDesignLabel,
   orderErrorMessage,
+  orderStatusLabel,
   quarterStepValidator,
   roundTnd,
   shouldShowControlError,
@@ -38,6 +42,8 @@ import { OrdersService } from '../../../core/services/orders.service';
 export class OrderConfiguratorComponent implements OnInit {
   readonly authStore = inject(AuthStore);
   private readonly ordersService = inject(OrdersService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly currentStep = signal(0);
   readonly isLoading = signal(true);
@@ -47,6 +53,20 @@ export class OrderConfiguratorComponent implements OnInit {
   readonly successMessage = signal<string | null>(null);
   readonly opticians = signal<OpticianOption[]>([]);
   readonly lenses = signal<LensOption[]>([]);
+  readonly order = signal<OrderDetails | null>(null);
+  readonly orderId = signal<string | null>(null);
+  readonly canEdit = computed(() => {
+    const order = this.order();
+    return !order || (
+      (order.status === 'draft' || order.status === 'changes_requested')
+      && this.opticians().some(({ id }) => id === order.opticianId)
+      && this.lenses().some(({ id }) => id === order.lensId)
+    );
+  });
+  readonly readOnlyOrder = computed(() => {
+    const order = this.order();
+    return order && !this.canEdit() ? order : null;
+  });
 
   readonly maxDiscountPct = this.authStore.user()?.role === 'team_lead' ? 30 : 10;
 
@@ -78,6 +98,9 @@ export class OrderConfiguratorComponent implements OnInit {
 
   protected readonly designLabel = lensDesignLabel;
   protected readonly formatTnd = formatTndHelper;
+  protected readonly formatDate = formatOrderDate;
+  protected readonly statusLabel = orderStatusLabel;
+  protected readonly frameLabel = frameTypeLabel;
   protected readonly shouldShowError = shouldShowControlError;
   protected readonly errorFor = controlErrorMessage;
 
@@ -117,7 +140,7 @@ export class OrderConfiguratorComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    void this.loadOptions();
+    void this.loadData();
   }
 
   get selectedOptician(): OpticianOption | undefined {
@@ -141,13 +164,38 @@ export class OrderConfiguratorComponent implements OnInit {
   }
 
   protected async loadOptions(): Promise<void> {
+    await this.loadData();
+  }
+
+  protected async loadData(): Promise<void> {
     this.isLoading.set(true);
     this.loadErrorMessage.set(null);
 
     try {
-      const options = await this.ordersService.loadOptions();
+      const orderId = this.route.snapshot.paramMap.get('id');
+      this.orderId.set(orderId);
+      const [options, order] = await Promise.all([
+        this.ordersService.loadOptions(),
+        orderId ? this.ordersService.loadOrder(orderId) : Promise.resolve(null),
+      ]);
       this.opticians.set(options.opticians);
       this.lenses.set(options.lenses);
+      if (order) {
+        this.form.enable({ emitEvent: false });
+        this.order.set(order);
+        this.form.patchValue({
+          opticianId: order.opticianId,
+          frameType: order.frameType,
+          prescription: order.prescription,
+          lensId: order.lensId,
+          coatings: order.coatings,
+          discountPct: order.discountPct,
+          labNotes: order.labNotes,
+        });
+        if (!this.canEdit()) {
+          this.form.disable({ emitEvent: false });
+        }
+      }
     } catch (error: unknown) {
       this.loadErrorMessage.set(orderErrorMessage(error));
     } finally {
@@ -228,7 +276,14 @@ export class OrderConfiguratorComponent implements OnInit {
 
     this.isSaving.set(true);
     try {
-      const order = await this.ordersService.createOrder(user.id, input, submitForReview);
+      const orderId = this.orderId();
+      const order = orderId
+        ? await this.ordersService.updateOrder(orderId, input, submitForReview)
+        : await this.ordersService.createOrder(user.id, input, submitForReview);
+      if (orderId) {
+        await this.router.navigateByUrl('/dashboard/optylab/orders');
+        return;
+      }
       this.successMessage.set(
         order.submitted
           ? `La commande ${order.orderNumber} a été envoyée en révision.`

@@ -1,8 +1,14 @@
 import { Injectable } from '@angular/core';
-import { parseLenses, parseOpticians, parseOrderSummaries } from '../../util/helpers';
+import {
+  parseLenses,
+  parseOpticians,
+  parseOrderDetails,
+  parseOrderSummaries,
+} from '../../util/helpers';
 import type {
   CreateOrderInput,
   CreatedOrder,
+  OrderDetails,
   OrderOptions,
   OrderSummary,
 } from '../../shared/types';
@@ -23,6 +29,26 @@ export class OrdersService {
     }
 
     return parseOrderSummaries(data);
+  }
+
+  async loadOrder(id: string): Promise<OrderDetails> {
+    const { data, error } = await this.supabase.client
+      .from('orders')
+      .select(
+        'id, order_number, status, created_at, optician_id, lens_id, frame_type, prescription, coatings, discount_pct, subtotal_tnd, total_tnd, lab_notes, opticians(name), lens_catalog(name)',
+      )
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Impossible de charger la commande : ${error.message}`);
+    }
+
+    if (!data) {
+      throw new Error('Commande introuvable ou inaccessible.');
+    }
+
+    return parseOrderDetails(data);
   }
 
   async loadOptions(): Promise<OrderOptions> {
@@ -96,6 +122,44 @@ export class OrdersService {
           `Le brouillon ${data.order_number} a été enregistré, mais son envoi en révision a échoué : ${submitError.message}`,
         );
       }
+    }
+
+    return {
+      id: data.id,
+      orderNumber: data.order_number,
+      submitted: submitForReview,
+    };
+  }
+
+  async updateOrder(
+    id: string,
+    input: CreateOrderInput,
+    submitForReview: boolean,
+  ): Promise<CreatedOrder> {
+    const { data, error } = await this.supabase.client
+      .from('orders')
+      .update({
+        optician_id: input.opticianId,
+        prescription: input.prescription,
+        lens_id: input.lensId,
+        coatings: input.coatings,
+        frame_type: input.frameType,
+        discount_pct: input.discountPct,
+        subtotal_tnd: input.subtotalTnd,
+        total_tnd: input.totalTnd,
+        lab_notes: input.labNotes,
+        ...(submitForReview ? { status: 'submitted' } : {}),
+      })
+      .eq('id', id)
+      .select('id, order_number')
+      .single();
+
+    if (error) {
+      throw new Error(`Impossible de mettre à jour la commande : ${error.message}`);
+    }
+
+    if (!data || typeof data.id !== 'string' || typeof data.order_number !== 'string') {
+      throw new Error('La base de données n’a pas retourné la commande mise à jour.');
     }
 
     return {

@@ -77,7 +77,12 @@
         </ng-template>
         <ng-template #body let-order>
           <tr class="border-t border-solid border-customBorder text-sm">
-            <td class="whitespace-nowrap p-3 font-semibold">{{ order.orderNumber }}</td>
+            <td class="whitespace-nowrap p-3 font-semibold">
+              <a [routerLink]="['/dashboard/optylab/orders', order.id]"
+                class="text-black underline-offset-2 hover:underline">
+                {{ order.orderNumber }}
+              </a>
+            </td>
             <td class="whitespace-nowrap p-3">{{ formatDate(order.createdAt) }}</td>
             <td class="p-3">
               <span class="block">{{ order.opticianName }}</span>
