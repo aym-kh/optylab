@@ -4,3 +4,81 @@
 @import "tailwindcss/preflight.css" layer(tailwind-base);
 @import "tailwindcss/utilities.css" layer(tailwind-utilities);
 @import "primeicons/primeicons.css";
+@config "../tailwind.config.js";
+
+:root {
+    --max-width: 700px;
+}
+
+
+body {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+.customGrid {
+    @apply container grid grid-cols-2 lg:grid-cols-4 md:grid-cols-3 gap-4;
+}
+
+.customGridItem {
+    @apply break-inside-avoid-column mb-4 min-h-[140px] h-fit;
+}
+
+.miniGrid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+}
+
+/* Ensure PrimeNG overlays appear above custom overlays */
+.p-component-overlay {
+    z-index: 1098 !important;
+}
+
+.p-sidebar-mask {
+    z-index: 1099 !important;
+}
+
+.p-sidebar {
+    z-index: 1100 !important;
+}
+
+.p-sidebar-content,
+.p-sidebar-header {
+    position: relative;
+    z-index: 1 !important;
+    background: white !important;
+}
+
+.p-dialog-mask {
+    z-index: 1099 !important;
+}
+
+.p-dialog {
+    z-index: 1100 !important;
+}
+
+.p-toast {
+    z-index: 1200 !important;
+}
+
+.p-sidebar * {
+    pointer-events: auto !important;
+}
+
+.p-panel {
+    border: 1px solid #d0d0d0 !important;
+}
+
+.p-dropdown {
+    width: 100% !important;
+}
+
+.p-calendar {
+    width: 100% !important;
+}
+
+.p-inputtext {
+    width: 100% !important;
+}
