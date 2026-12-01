@@ -1,3 +1,5 @@
+import type { FormControl, FormGroup } from '@angular/forms';
+
 export type UserRole = 'sales_agent' | 'team_lead';
 
 export interface AuthUser {
@@ -10,4 +12,104 @@ export interface AuthUser {
 export interface DemoAccountCredentials {
     email: string;
     password: string;
+}
+
+export type OpticianTier = 'standard' | 'silver' | 'gold';
+export type LensDesignType = 'single_vision' | 'progressive' | 'bifocal' | 'myopia_control';
+export type FrameType = 'full_rim' | 'semi_rimless' | 'rimless';
+export type RefractiveIndex = '1.50' | '1.60' | '1.67' | '1.74';
+export type OrderStatus =
+    | 'draft'
+    | 'submitted'
+    | 'changes_requested'
+    | 'approved'
+    | 'in_production'
+    | 'dispatched';
+
+export interface OpticianOption {
+    id: string;
+    accountCode: string;
+    name: string;
+    city: string;
+    tier: OpticianTier;
+}
+
+export interface LensOption {
+    id: string;
+    sku: string;
+    name: string;
+    designType: LensDesignType;
+    refractiveIndex: RefractiveIndex;
+    basePriceTnd: number;
+    leadTimeHours: number;
+}
+
+export interface OrderOptions {
+    opticians: OpticianOption[];
+    lenses: LensOption[];
+}
+
+export interface PrescriptionEye {
+    sph: number;
+    cyl: number;
+    axis: number;
+    add: number;
+    pd: number;
+}
+
+export interface PrescriptionEyeFormValue {
+    sph: number | null;
+    cyl: number | null;
+    axis: number | null;
+    add: number | null;
+    pd: number | null;
+}
+
+export type EyePrescriptionForm = FormGroup<{
+    sph: FormControl<number | null>;
+    cyl: FormControl<number | null>;
+    axis: FormControl<number | null>;
+    add: FormControl<number | null>;
+    pd: FormControl<number | null>;
+}>;
+
+export interface CreateOrderInput {
+    opticianId: string;
+    lensId: string;
+    frameType: FrameType;
+    prescription: {
+        od: PrescriptionEye;
+        os: PrescriptionEye;
+    };
+    coatings: string[];
+    discountPct: number;
+    subtotalTnd: number;
+    totalTnd: number;
+    labNotes: string;
+}
+
+export interface CreatedOrder {
+    id: string;
+    orderNumber: string;
+    submitted: boolean;
+}
+
+export interface OrderSummary {
+    id: string;
+    orderNumber: string;
+    status: OrderStatus;
+    totalTnd: number;
+    createdAt: string;
+    opticianName: string;
+    lensName: string;
+}
+
+export interface FrameTypeOption {
+    value: FrameType;
+    label: string;
+}
+
+export interface ErrorDetails {
+    code?: string;
+    message: string;
 }

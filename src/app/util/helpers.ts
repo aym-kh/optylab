@@ -1,5 +1,18 @@
-import { USER_ROLES } from "../shared/const";
-import { UserRole } from "../shared/types";
+import { AbstractControl, ValidatorFn } from '@angular/forms';
+import { USER_ROLES } from '../shared/const';
+import type {
+    ErrorDetails,
+    LensDesignType,
+    LensOption,
+    OpticianOption,
+    OpticianTier,
+    OrderStatus,
+    OrderSummary,
+    PrescriptionEye,
+    PrescriptionEyeFormValue,
+    RefractiveIndex,
+    UserRole,
+} from '../shared/types';
 
 export function isUserRole(value: unknown): value is UserRole {
     return USER_ROLES.some((role) => role === value);
@@ -8,7 +21,6 @@ export function isUserRole(value: unknown): value is UserRole {
 export function isUserRoleArray(value: unknown): value is UserRole[] {
     return Array.isArray(value) && value.length > 0 && value.every(isUserRole);
 }
-
 
 export function toErrorMessage(error: unknown): string {
     const details = getErrorDetails(error);
@@ -33,7 +45,211 @@ export function toErrorMessage(error: unknown): string {
     return 'Une erreur inattendue est survenue lors de l’authentification. Réessayez plus tard.';
 }
 
-function getErrorDetails(error: unknown): { code?: string; message: string } {
+export function parseOrderSummaries(data: unknown): OrderSummary[] {
+    if (!Array.isArray(data)) {
+        throw new Error('La réponse des commandes est invalide.');
+    }
+
+    return data.map((row: unknown) => {
+        const total = isRecord(row) ? row['total_tnd'] : null;
+        const totalTnd = typeof total === 'number'
+            ? total
+            : typeof total === 'string' && total.trim() !== ''
+                ? Number(total)
+                : Number.NaN;
+
+        if (
+            !isRecord(row)
+            || typeof row['id'] !== 'string'
+            || typeof row['order_number'] !== 'string'
+            || !isOrderStatus(row['status'])
+            || !Number.isFinite(totalTnd)
+            || totalTnd < 0
+            || typeof row['created_at'] !== 'string'
+            || !Number.isFinite(Date.parse(row['created_at']))
+        ) {
+            throw new Error('Une commande retournée par la base de données est invalide.');
+        }
+
+        return {
+            id: row['id'],
+            orderNumber: row['order_number'],
+            status: row['status'],
+            totalTnd,
+            createdAt: row['created_at'],
+            opticianName: relatedName(row['opticians']) ?? 'Opticien indisponible',
+            lensName: relatedName(row['lens_catalog']) ?? 'Verre archivé ou indisponible',
+        };
+    });
+}
+
+export function parseOpticians(data: unknown): OpticianOption[] {
+    if (!Array.isArray(data)) {
+        throw new Error('La réponse des opticiens est invalide.');
+    }
+
+    return data.map((row: unknown) => {
+        if (
+            !isRecord(row)
+            || typeof row['id'] !== 'string'
+            || typeof row['account_code'] !== 'string'
+            || typeof row['name'] !== 'string'
+            || typeof row['city'] !== 'string'
+            || !isOpticianTier(row['tier'])
+        ) {
+            throw new Error('Une entrée du répertoire opticien est invalide.');
+        }
+
+        return {
+            id: row['id'],
+            accountCode: row['account_code'],
+            name: row['name'],
+            city: row['city'],
+            tier: row['tier'],
+        };
+    });
+}
+
+export function parseLenses(data: unknown): LensOption[] {
+    if (!Array.isArray(data)) {
+        throw new Error('La réponse du catalogue de verres est invalide.');
+    }
+
+    return data.map((row: unknown) => {
+        const basePrice = isRecord(row) ? row['base_price_tnd'] : null;
+        const basePriceTnd = typeof basePrice === 'number'
+            ? basePrice
+            : typeof basePrice === 'string' && basePrice.trim() !== ''
+                ? Number(basePrice)
+                : Number.NaN;
+
+        if (
+            !isRecord(row)
+            || typeof row['id'] !== 'string'
+            || typeof row['sku'] !== 'string'
+            || typeof row['name'] !== 'string'
+            || !isLensDesignType(row['design_type'])
+            || !isRefractiveIndex(row['refractive_index'])
+            || !Number.isFinite(basePriceTnd)
+            || basePriceTnd < 0
+            || typeof row['lead_time_hours'] !== 'number'
+            || !Number.isInteger(row['lead_time_hours'])
+            || row['lead_time_hours'] <= 0
+        ) {
+            throw new Error('Une entrée du catalogue de verres est invalide.');
+        }
+
+        return {
+            id: row['id'],
+            sku: row['sku'],
+            name: row['name'],
+            designType: row['design_type'],
+            refractiveIndex: row['refractive_index'],
+            basePriceTnd,
+            leadTimeHours: row['lead_time_hours'],
+        };
+    });
+}
+
+export const quarterStepValidator: ValidatorFn = (control) => {
+    const value = control.value;
+    return typeof value === 'number' && Math.abs(value * 4 - Math.round(value * 4)) > 1e-8
+        ? { quarterStep: true }
+        : null;
+};
+
+export const integerValidator: ValidatorFn = (control) => {
+    const value = control.value;
+    return typeof value === 'number' && !Number.isInteger(value) ? { integer: true } : null;
+};
+
+export const hundredthStepValidator: ValidatorFn = (control) => {
+    const value = control.value;
+    return typeof value === 'number' && Math.abs(value * 100 - Math.round(value * 100)) > 1e-8
+        ? { hundredthStep: true }
+        : null;
+};
+
+export function toPrescriptionEye(values: PrescriptionEyeFormValue): PrescriptionEye {
+    return {
+        sph: requiredNumber(values.sph),
+        cyl: requiredNumber(values.cyl),
+        axis: requiredNumber(values.axis),
+        add: requiredNumber(values.add),
+        pd: requiredNumber(values.pd),
+    };
+}
+
+export function roundTnd(value: number): number {
+    return Math.round((value + Number.EPSILON) * 1000) / 1000;
+}
+
+export function orderErrorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : 'Une erreur inattendue est survenue. Réessayez.';
+}
+
+export function shouldShowControlError(control: AbstractControl): boolean {
+    return control.touched && control.invalid;
+}
+
+export function controlErrorMessage(control: AbstractControl): string {
+    if (control.hasError('required')) {
+        return 'Ce champ est requis.';
+    }
+    if (control.hasError('min') || control.hasError('max')) {
+        return 'La valeur est hors de la plage autorisée.';
+    }
+    if (control.hasError('integer')) {
+        return 'Utilisez un nombre entier.';
+    }
+    if (control.hasError('quarterStep')) {
+        return 'Utilisez des pas de 0,25.';
+    }
+    if (control.hasError('hundredthStep')) {
+        return 'Utilisez au maximum deux décimales.';
+    }
+    if (control.hasError('maxlength')) {
+        return 'La note ne peut pas dépasser 1 000 caractères.';
+    }
+    return 'Vérifiez cette valeur.';
+}
+
+export function formatTnd(value: number): string {
+    return new Intl.NumberFormat('fr-TN', {
+        style: 'currency',
+        currency: 'TND',
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3,
+    }).format(value);
+}
+
+export function lensDesignLabel(design: LensDesignType): string {
+    const labels: Record<LensDesignType, string> = {
+        single_vision: 'Unifocal',
+        progressive: 'Progressif',
+        bifocal: 'Bifocal',
+        myopia_control: 'Contrôle de la myopie',
+    };
+    return labels[design];
+}
+
+export function orderStatusLabel(status: OrderStatus): string {
+    const labels: Record<OrderStatus, string> = {
+        draft: 'Brouillon',
+        submitted: 'En révision',
+        changes_requested: 'Modifications demandées',
+        approved: 'Approuvée',
+        in_production: 'En production',
+        dispatched: 'Expédiée',
+    };
+    return labels[status];
+}
+
+export function formatOrderDate(value: string): string {
+    return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(value));
+}
+
+function getErrorDetails(error: unknown): ErrorDetails {
     if (typeof error !== 'object' || error === null) {
         return { message: '' };
     }
@@ -42,4 +258,46 @@ function getErrorDetails(error: unknown): { code?: string; message: string } {
     const code = 'code' in error && typeof error.code === 'string' ? error.code : undefined;
 
     return { code, message };
+}
+
+function relatedName(value: unknown): string | null {
+    const relation = Array.isArray(value) ? value[0] : value;
+    return isRecord(relation) && typeof relation['name'] === 'string'
+        ? relation['name']
+        : null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
+function isOpticianTier(value: unknown): value is OpticianTier {
+    return value === 'standard' || value === 'silver' || value === 'gold';
+}
+
+function isLensDesignType(value: unknown): value is LensDesignType {
+    return value === 'single_vision'
+        || value === 'progressive'
+        || value === 'bifocal'
+        || value === 'myopia_control';
+}
+
+function isRefractiveIndex(value: unknown): value is RefractiveIndex {
+    return value === '1.50' || value === '1.60' || value === '1.67' || value === '1.74';
+}
+
+function isOrderStatus(value: unknown): value is OrderStatus {
+    return value === 'draft'
+        || value === 'submitted'
+        || value === 'changes_requested'
+        || value === 'approved'
+        || value === 'in_production'
+        || value === 'dispatched';
+}
+
+function requiredNumber(value: number | null): number {
+    if (value === null || !Number.isFinite(value)) {
+        throw new Error('Une valeur numérique de la prescription est manquante ou invalide.');
+    }
+    return value;
 }
