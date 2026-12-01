@@ -21,7 +21,7 @@ export const routes: Routes = [
           import('./features/components/home/home').then(({ Home }) => Home),
       },
       {
-        path: 'otylab',
+        path: 'optylab',
         pathMatch: 'full',
         redirectTo: 'home',
       },

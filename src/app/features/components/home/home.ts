@@ -2,10 +2,11 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { Button } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-home',
-  imports: [Button, Dialog],
+  imports: [Button, Dialog, RouterLink],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
