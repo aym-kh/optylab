@@ -1,0 +1,55 @@
+<section class="w-full lg:w-(--max-width) mx-auto mt-12 space-y-12">
+
+    <div class="px-4 space-y-4 font-mono lg:px-0">
+        <small class="p-0 m-0 font-thin leading-none">{{ today }}</small>
+        @if (authStore.user(); as user) {
+        <div>
+            <p class="p-0 m-0 text-5xl leading-none">Bonjour, {{ user.full_name }}.</p>
+            <p class="p-0 m-0 text-3xl leading-none text-customText">Tout est en ordre.</p>
+        </div>
+        }
+
+
+        <p class="p-0 m-0 text-sm font-thin leading-tight text-customText max-w-125">
+            <strong class="text-black underline">{{ cards.length }} application{{ cards.length !== 1 ? 's' :
+                ''}}</strong>
+            actif{{ cards.length !== 1 ? 's' : '' }}
+            exercice <strong class="text-black underline">2026</strong> en cours.
+            Commencez par créer un document ou consultez l'état de vos opérations.
+        </p>
+    </div>
+
+
+    <div class="miniGrid">
+        @for( item of cards; track $index){
+        <button type="button"
+            class="flex flex-col items-center justify-center gap-2 text-center border-0 bg-transparent cursor-pointer group"
+            (click)="showDemoDialog()">
+            <div class="p-3 bg-[#EEEEEE] rounded-xl border border-solid border-zinc-300">
+                <img [src]="item.icon.path" [alt]="item.icon.alt" class="object-contain w-16 h-16 group-hover:scale-110"
+                    width="64" />
+            </div>
+            <span class="text-xs font-thin text-black capitalize">{{item.title}}</span>
+        </button>
+        }
+        <button type="button"
+            class="flex flex-col items-center justify-center gap-2 text-center border-0 bg-transparent cursor-pointer group"
+            routerLink="/dashboard/optylab/">
+            <div class="p-3 bg-[#EEEEEE] rounded-xl border border-solid border-zinc-300">
+                <img src="/images/logo.webp" alt="optylab" class="object-contain w-16 h-16 group-hover:scale-110"
+                    width="64" />
+            </div>
+            <span class="text-xs font-thin text-black capitalize">OptyLab</span>
+        </button>
+    </div>
+
+</section>
+
+<p-dialog header="Accès indisponible" [visible]="isDemoDialogVisible()"
+    (visibleChange)="isDemoDialogVisible.set($event)" [modal]="true" [draggable]="false" [resizable]="false">
+    <p>Cette application est une démonstration et n'est pas connectée à VAGA. Vous ne pouvez donc pas accéder à ce
+        module.</p>
+    <ng-template #footer>
+        <p-button label="Compris" (click)="isDemoDialogVisible.set(false)" />
+    </ng-template>
+</p-dialog>

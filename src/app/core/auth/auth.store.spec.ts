@@ -4,7 +4,7 @@ import { AuthStore } from './auth.store';
 import { vi } from 'vitest';
 
 describe('AuthStore', () => {
-  it('signs in with Supabase and loads the application role from profiles', async () => {
+  it('signs in with Supabase and loads the application profile from profiles', async () => {
     const client = createSupabaseMock({
       user: { id: 'agent-1', email: 'sarah.sales@optiflow.demo' },
       role: 'sales_agent',
@@ -22,6 +22,7 @@ describe('AuthStore', () => {
     expect(store.user()).toEqual({
       id: 'agent-1',
       email: 'sarah.sales@optiflow.demo',
+      full_name: 'Sarah Sales',
       role: 'sales_agent',
     });
   });
@@ -60,7 +61,7 @@ function createSupabaseMock({
   role: string | null;
 }) {
   const maybeSingle = vi.fn().mockResolvedValue({
-    data: role === null ? null : { role },
+    data: role === null ? null : { full_name: 'Sarah Sales', role },
     error: null,
   });
   const eq = vi.fn().mockReturnValue({ maybeSingle });

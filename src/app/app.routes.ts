@@ -9,6 +9,23 @@ export const routes: Routes = [
       import('./features/dashboard/dashboard-page.component').then(
         ({ DashboardPageComponent }) => DashboardPageComponent,
       ),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        redirectTo: 'home',
+      },
+      {
+        path: 'home',
+        loadComponent: () =>
+          import('./features/components/home/home').then(({ Home }) => Home),
+      },
+      {
+        path: 'optylab',
+        pathMatch: 'full',
+        redirectTo: 'home',
+      },
+    ],
   },
   {
     path: 'login',

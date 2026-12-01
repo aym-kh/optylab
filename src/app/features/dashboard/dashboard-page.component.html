@@ -1,22 +1,35 @@
-<main class="flex min-h-screen items-center justify-center bg-zinc-50 p-6">
-  <p-card styleClass="w-full max-w-2xl">
-    <div class="space-y-4">
-      <div>
-        <h1 class="text-2xl font-semibold text-zinc-950">Tableau de bord</h1>
-        @if (authStore.user(); as user) {
-        <p class="mt-2 text-sm text-zinc-600">Bienvenue, {{ user.email }}</p>
-        <p class="text-sm text-zinc-600">Votre rôle : {{ roleLabel(user.role) }}</p>
-        }
-      </div>
+<section class="w-full h-screen overflow-y-scroll" id="mainLayout">
 
-      @if (errorMessage(); as message) {
-      <p class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
-        {{ message }}
-      </p>
-      }
+  <header
+    class="flex items-center justify-between w-full px-4 border-t-0 border-b border-l-0 border-r-0 border-solid border-customBorder">
 
-      <p-button label="Se déconnecter" severity="secondary" [outlined]="true" [loading]="isSigningOut()"
-        (onClick)="signOut()" />
+    <div class="flex items-center gap-2 cursor-pointer" routerLink="/dashboard/home">
+      <img src="/images/vaga_logo.webp" alt="vaga_logo" width="20">
+      <span class="text-2xl font-bold uppercase">VAGA ERP</span>
     </div>
-  </p-card>
-</main>
+
+    <nav class="flex items-center gap-1 py-2">
+      @for(item of navigationItems; track $index) {
+      @if(!item.ownerOnly || isOwner) {
+      <p-button [routerLink]="item.routerLink" [pTooltip]="item.label" tooltipPosition="bottom" [icon]="item.icon"
+        text="true" severity="secondary" (click)="item.command()" />
+      }
+      }
+    </nav>
+
+    @if (authStore.user(); as user) {
+    <p-button label="{{user.email}}" severity="primary" />
+    }
+
+
+  </header>
+
+  <div class="container mx-auto space-y-12">
+    <router-outlet></router-outlet>
+    <footer class="py-2 text-sm text-center text-gray-500">
+      <p>
+        Developed & Maintained by <a href="https://maak-corp.tn" target="_blank">MAAK CORP</a>
+      </p>
+    </footer>
+  </div>
+</section>
