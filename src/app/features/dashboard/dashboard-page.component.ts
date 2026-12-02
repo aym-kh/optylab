@@ -4,7 +4,7 @@ import { Button } from 'primeng/button';
 import { Tooltip } from 'primeng/tooltip';
 import { AuthStore } from '../../core/auth/auth.store';
 import { USER_ROLE_LABELS } from '../../shared/const';
-import type { UserRole } from '../../shared/types';
+import type { DashboardNavigationItem, UserRole } from '../../shared/types';
 import { toErrorMessage } from '../../util/helpers';
 
 @Component({
@@ -17,11 +17,25 @@ export class DashboardPageComponent {
   readonly authStore = inject(AuthStore);
   private readonly router = inject(Router);
 
-  protected navigationItems: any[] = [
-    { label: 'Acceuil', icon: 'pi pi-home', routerLink: '/dashboard/home', command: () => null, ownerOnly: false },
+  protected navigationItems: DashboardNavigationItem[] = [
+    {
+      label: 'Acceuil',
+      icon: 'pi pi-home',
+      routerLink: '/dashboard/home',
+      command: () => { },
+      ownerOnly: false,
+    },
     { label: 'Dossiers', icon: 'pi pi-folder', routerLink: null, command: () => { } },
     { label: 'personnaliser', icon: 'pi pi-sparkles', routerLink: null, command: () => { } },
-    { label: 'Déconnexion', icon: 'pi pi-power-off', routerLink: null, command: () => { } },
+    {
+      label: 'Déconnexion',
+      icon: 'pi pi-power-off',
+      routerLink: null,
+      command: () => {
+        void this.signOut();
+      },
+      isLogout: true,
+    },
   ];
 
   protected currentlyConnectedUser: string = 'N/A';

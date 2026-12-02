@@ -168,3 +168,12 @@ export interface ErrorDetails {
     code?: string;
     message: string;
 }
+
+export interface DashboardNavigationItem {
+    label: string;
+    icon: string;
+    routerLink: string | null;
+    command: () => void;
+    ownerOnly?: boolean;
+    isLogout?: boolean;
+}
