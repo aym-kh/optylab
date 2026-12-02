@@ -1,0 +1,31 @@
+<main class="w-full lg:w-(--max-width) mx-auto mt-12 space-y-12">
+  <a routerLink="/dashboard/home" class="inline-flex items-center gap-2 text-sm text-customText hover:text-black">
+    <span aria-hidden="true">←</span>
+    Retour aux applications
+  </a>
+
+  <header class="space-y-3">
+    <small class="font-thin text-customText">OPTYLAB</small>
+    <h1 class="m-0 text-4xl font-normal leading-tight">OptyLab</h1>
+    <p class="m-0 text-sm text-customText">Choisissez l’espace à ouvrir.</p>
+  </header>
+
+  <nav class="miniGrid" aria-label="Espaces OptyLab">
+    <a class="flex flex-col items-center justify-center gap-2 text-center group no-underline"
+      routerLink="/dashboard/optylab/orders">
+      <div class="p-3 bg-[#EEEEEE] rounded-xl border border-solid border-zinc-300">
+        <img src="/images/icons/purchase.svg" alt="optylab" class="object-contain w-16 h-16 group-hover:scale-110"
+          width="64" />
+      </div>
+      <span class="text-xs font-thin text-black capitalize">Commandes</span>
+    </a>
+    <a class="flex flex-col items-center justify-center gap-2 text-center group no-underline"
+      routerLink="/dashboard/optylab/crm">
+      <div class="p-3 bg-[#EEEEEE] rounded-xl border border-solid border-zinc-300">
+        <img src="/images/icons/clients.svg" alt="optylab" class="object-contain w-16 h-16 group-hover:scale-110"
+          width="64" />
+      </div>
+      <span class="text-xs font-thin text-black capitalize">CRM</span>
+    </a>
+  </nav>
+</main>

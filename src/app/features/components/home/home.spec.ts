@@ -38,6 +38,10 @@ describe('Home', () => {
     expect(fixture.nativeElement.textContent).toContain('Bonjour, Sarah Sales.');
   });
 
+  it('routes the OptyLab app card to its dashboard', () => {
+    expect(fixture.nativeElement.querySelector('a[href="/dashboard/optylab/dash"]')).toBeTruthy();
+  });
+
   it('shows the demo notice when a module card is clicked', () => {
     fixture.nativeElement.querySelector('.miniGrid button').click();
     fixture.detectChanges();

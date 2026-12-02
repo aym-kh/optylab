@@ -1,8 +1,8 @@
 <main class="w-full mx-auto mt-12 space-y-8 px-4 font-mono lg:px-0">
-  <a [routerLink]="orderId() ? '/dashboard/optylab/orders' : '/dashboard/home'"
+  <a routerLink="/dashboard/optylab/orders"
     class="inline-flex items-center gap-2 text-sm text-customText hover:text-black">
     <span aria-hidden="true">←</span>
-    {{ orderId() ? 'Retour aux commandes' : 'Retour aux applications' }}
+    Retour aux commandes
   </a>
 
   <header class="space-y-3">

@@ -52,6 +52,7 @@ describe('OrdersListComponent', () => {
   it('displays the current user orders and a create-order link', () => {
     expect(fixture.nativeElement.textContent).toContain('ORD-2026-1001');
     expect(fixture.nativeElement.textContent).toContain('Optique El Medina');
+    expect(fixture.nativeElement.querySelector('a[href="/dashboard/optylab/dash"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('a[href="/dashboard/optylab/orders/new"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('a[href="/dashboard/optylab/orders/order-1"]')).toBeTruthy();
   });

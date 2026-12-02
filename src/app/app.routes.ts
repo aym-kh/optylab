@@ -26,7 +26,21 @@ export const routes: Routes = [
           {
             path: '',
             pathMatch: 'full',
-            redirectTo: 'orders',
+            redirectTo: 'dash',
+          },
+          {
+            path: 'dash',
+            loadComponent: () =>
+              import('./features/optylab/dashboard/optylab-dashboard.component').then(
+                ({ OptyLabDashboardComponent }) => OptyLabDashboardComponent,
+              ),
+          },
+          {
+            path: 'crm',
+            loadComponent: () =>
+              import('./features/optylab/crm/crm.component').then(
+                ({ CrmComponent }) => CrmComponent,
+              ),
           },
           {
             path: 'orders',
