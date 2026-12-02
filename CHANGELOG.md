@@ -11,6 +11,10 @@ the GitHub Actions Netlify deployment.
 
 ## [Unreleased]
 
+### Fixed
+
+- Connected the dashboard logout button to Supabase sign-out and redirect to the login page.
+
 ## [1.0.0] - 2026-12-02
 
 ### Added
