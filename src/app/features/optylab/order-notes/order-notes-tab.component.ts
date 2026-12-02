@@ -58,6 +58,12 @@ export class OrderNotesTabComponent {
     return null;
   }
 
+  protected shouldShowReviewNoteText(note: string): boolean {
+    return this.notesLoading()
+      || this.notesErrorMessage() !== null
+      || !this.notes().some((internalNote) => internalNote.note === note);
+  }
+
   protected updateNewOrderNote(event: Event): void {
     if (event.target instanceof HTMLTextAreaElement) {
       this.newOrderNoteChange.emit(event.target.value);

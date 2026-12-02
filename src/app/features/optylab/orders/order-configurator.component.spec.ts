@@ -360,6 +360,14 @@ describe('OrderConfiguratorComponent', () => {
       createdAt: '2026-12-01T11:30:00.000Z',
       actorName: 'Nadia Lead',
     }]);
+    ordersService.loadOrderNotes.mockResolvedValue([{
+      id: 'note-1',
+      orderId: 'order-1',
+      authorId: 'lead-1',
+      authorName: 'Nadia Lead',
+      note: 'Veuillez corriger la prescription OD.',
+      createdAt: '2026-12-01T11:30:00.000Z',
+    }]);
 
     fixture.componentInstance.ngOnInit();
     await vi.waitFor(() => expect(fixture.componentInstance.isLoading()).toBe(false));
@@ -368,6 +376,10 @@ describe('OrderConfiguratorComponent', () => {
     const reviewNoteMeta = fixture.nativeElement.querySelector('[data-testid="review-note-meta"]') as HTMLElement;
     expect(reviewNoteMeta.textContent).toContain('Nadia Lead');
     expect(reviewNoteMeta.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-01T11:30:00.000Z');
+    expect(fixture.nativeElement.querySelector('[data-testid="review-request-note-text"]')).toBeNull();
+    const noteInHistory = fixture.nativeElement.querySelector('[data-testid="internal-order-note-text"]') as HTMLElement;
+    expect(noteInHistory.textContent)
+      .toContain('Veuillez corriger la prescription OD.');
   });
 
   it('lets Team Leads append and view internal order notes', async () => {

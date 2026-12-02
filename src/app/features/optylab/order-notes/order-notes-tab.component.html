@@ -11,7 +11,9 @@
       } @else {
       <p class="m-0 text-xs text-customText">Auteur et date indisponibles.</p>
       }
-      <p class="m-0 whitespace-pre-wrap">{{ note }}</p>
+      @if (shouldShowReviewNoteText(note)) {
+      <p class="m-0 whitespace-pre-wrap" data-testid="review-request-note-text">{{ note }}</p>
+      }
     </section>
     }
 
@@ -52,7 +54,7 @@
             <span class="font-semibold">{{ note.authorName }}</span>
             <time class="text-customText" [attr.datetime]="note.createdAt">{{ formatDate(note.createdAt) }}</time>
           </div>
-          <p class="m-0 whitespace-pre-wrap text-sm">{{ note.note }}</p>
+          <p class="m-0 whitespace-pre-wrap text-sm" data-testid="internal-order-note-text">{{ note.note }}</p>
         </li>
         }
       </ol>
