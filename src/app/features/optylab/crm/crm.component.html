@@ -4,5 +4,354 @@
     Retour à OptyLab
   </a>
 
-  <h1 class="m-0 text-4xl font-normal leading-tight">CRM</h1>
+  <header class="space-y-3">
+    <small class="font-thin text-customText">OPTYLAB · PIPELINE</small>
+    <h1 class="m-0 text-4xl font-normal leading-tight">CRM</h1>
+    <p class="m-0 text-sm text-customText">Suivez les commandes à chaque étape du traitement.</p>
+  </header>
+
+  @if (errorMessage(); as message) {
+  <section class="space-y-3 border border-solid border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert">
+    <p class="m-0">{{ message }}</p>
+    <button type="button" class="underline" (click)="loadOrders()">Réessayer</button>
+  </section>
+  } @else if (isLoading()) {
+  <p class="border border-solid border-customBorder p-6 text-sm text-customText" role="status">
+    Chargement du pipeline…
+  </p>
+  } @else {
+  <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicateurs du pipeline">
+    <article class="space-y-2 border border-solid border-customBorder p-4">
+      <h2 class="m-0 text-sm font-normal text-customText">Commandes actives</h2>
+      <p class="m-0 text-2xl font-semibold" data-testid="kpi-active-orders">{{ metrics().activeOrders }}</p>
+    </article>
+    <article class="space-y-2 border border-solid border-customBorder p-4">
+      <h2 class="m-0 text-sm font-normal text-customText">En attente de révision</h2>
+      <p class="m-0 text-2xl font-semibold" data-testid="kpi-pending-review">{{ metrics().pendingReview }}</p>
+    </article>
+    <article class="space-y-2 border border-solid border-customBorder p-4">
+      <h2 class="m-0 text-sm font-normal text-customText">En production</h2>
+      <p class="m-0 text-2xl font-semibold" data-testid="kpi-in-production">{{ metrics().inProduction }}</p>
+    </article>
+    <article class="space-y-2 border border-solid border-customBorder p-4">
+      <h2 class="m-0 text-sm font-normal text-customText">Valeur du pipeline</h2>
+      <p class="m-0 text-2xl font-semibold" data-testid="kpi-pipeline-value">
+        {{ formatMoney(metrics().pipelineValue) }}
+      </p>
+    </article>
+  </section>
+
+  <section class="space-y-4">
+    <div class="flex flex-wrap items-end gap-3">
+      <label class="flex min-w-56 flex-1 items-center gap-2 border border-solid border-customBorder bg-white px-3">
+        <span class="text-sm text-customText" aria-hidden="true">⌕</span>
+        <span class="sr-only">Rechercher une commande</span>
+        <input type="search" placeholder="Commande, opticien, verre, agent…"
+          class="w-full border-0 bg-transparent py-3 text-sm outline-none" (input)="updateSearch($event)" />
+      </label>
+
+      <label class="flex flex-col gap-1 text-xs text-customText">
+        Statut
+        <select [value]="statusFilter()" (change)="updateStatusFilter($event)"
+          class="min-w-52 border border-solid border-customBorder bg-white px-3 py-3 text-sm text-black">
+          <option value="all">Tous les statuts</option>
+          @for (status of statuses; track status) {
+          <option [value]="status">{{ statusLabel(status) }}</option>
+          }
+        </select>
+      </label>
+
+      @if (isTeamLead()) {
+      <label class="flex flex-col gap-1 text-xs text-customText">
+        Agent
+        <select [value]="agentFilter()" (change)="updateAgentFilter($event)"
+          class="min-w-52 border border-solid border-customBorder bg-white px-3 py-3 text-sm text-black">
+          <option value="all">Tous les agents</option>
+          @for (agent of agentOptions(); track agent.id) {
+          <option [value]="agent.id">{{ agent.name }}</option>
+          }
+        </select>
+      </label>
+      }
+    </div>
+
+    <p class="m-0 text-sm text-customText" aria-live="polite">
+      {{ filteredOrders().length }} commande{{ filteredOrders().length === 1 ? '' : 's' }} affichée{{ filteredOrders().length === 1 ? '' : 's' }}
+    </p>
+
+    <div class="flex gap-4 overflow-x-auto pb-3">
+      @for (column of boardColumns(); track column.status) {
+      <section class="w-72 shrink-0 border border-solid border-customBorder bg-[#F8F8F8]"
+        data-testid="crm-column" [attr.data-status]="column.status"
+        [attr.aria-label]="statusLabel(column.status)">
+        <header class="flex items-center justify-between gap-2 border-b border-solid border-customBorder p-3">
+          <h2 class="m-0 text-sm font-semibold">{{ statusLabel(column.status) }}</h2>
+          <span class="text-xs text-customText">{{ column.orders.length }}</span>
+        </header>
+
+        <div class="min-h-36 space-y-3 p-3">
+          @if (column.orders.length === 0) {
+          <p class="m-0 py-4 text-center text-xs text-customText">
+            {{ filteredOrders().length === 0 ? 'Aucune commande ne correspond aux filtres.' : 'Aucune commande.' }}
+          </p>
+          }
+
+          @for (order of column.orders; track order.id) {
+          <article class="space-y-3 border border-solid border-customBorder bg-white p-3">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="m-0 text-sm font-semibold">{{ order.orderNumber }}</h3>
+              <time class="shrink-0 text-xs text-customText" [attr.datetime]="order.createdAt">
+                {{ formatDate(order.createdAt) }}
+              </time>
+            </div>
+            <div class="space-y-1 text-xs">
+              <p class="m-0 font-semibold">{{ order.opticianName }}</p>
+              <p class="m-0 text-customText">{{ order.lensName }}</p>
+              @if (isTeamLead()) {
+              <p class="m-0 text-customText">{{ order.createdByName ?? 'Agent indisponible' }}</p>
+              }
+            </div>
+            <div class="flex items-center justify-between gap-2 border-t border-solid border-customBorder pt-2">
+              <span class="text-sm font-semibold">{{ formatMoney(order.totalTnd) }}</span>
+              <button type="button" data-testid="crm-open-order" (click)="openOrder(order.id)"
+                class="border-0 bg-transparent p-0 text-xs text-black underline underline-offset-2">
+                Voir les détails
+              </button>
+            </div>
+          </article>
+          }
+        </div>
+      </section>
+      }
+    </div>
+  </section>
+  }
 </main>
+
+@if (selectedOrderId()) {
+<div class="fixed inset-0 z-[1200] flex justify-end" role="presentation">
+  <button type="button" class="absolute inset-0 h-full w-full border-0 bg-black/40" aria-label="Fermer les détails"
+    (click)="closeOrder()"></button>
+  <aside class="relative z-10 h-full w-full max-w-3xl overflow-y-auto bg-white p-5 font-mono shadow-xl sm:p-8"
+    role="dialog" aria-modal="true" aria-labelledby="crm-drawer-title">
+    <header class="flex items-start justify-between gap-4 border-b border-solid border-customBorder pb-4">
+      <div class="space-y-1">
+        <small class="text-xs text-customText">DÉTAIL DE LA COMMANDE</small>
+        <h2 id="crm-drawer-title" class="m-0 text-2xl font-normal">
+          {{ selectedOrder()?.orderNumber ?? 'Commande' }}
+        </h2>
+      </div>
+      <button type="button" aria-label="Fermer les détails" (click)="closeOrder()"
+        class="border border-solid border-customBorder px-3 py-2 text-sm hover:bg-[#EEEEEE]">
+        Fermer
+      </button>
+    </header>
+
+    @if (isDrawerLoading()) {
+    <p class="py-6 text-sm text-customText" role="status">Chargement des détails…</p>
+    } @else if (drawerErrorMessage(); as message) {
+    <p class="mt-5 border border-solid border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert">{{ message }}</p>
+    } @else if (selectedOrder(); as order) {
+    <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+      <span class="border border-solid border-customBorder bg-[#EEEEEE] px-3 py-2 text-sm">
+        {{ statusLabel(order.status) }}
+      </span>
+      <span class="text-sm text-customText">Créée le {{ formatDate(order.createdAt) }}</span>
+    </div>
+
+    <div class="mt-5 flex flex-wrap gap-2 border-b border-solid border-customBorder" role="tablist"
+      aria-label="Sections des détails de commande">
+      <button id="crm-tab-details" type="button" role="tab" [attr.aria-selected]="drawerTab() === 'details'"
+        (click)="setDrawerTab('details')" class="border-0 border-b-2 border-solid px-3 py-3 text-sm"
+        [class.border-black]="drawerTab() === 'details'" [class.border-transparent]="drawerTab() !== 'details'">
+        Détails
+      </button>
+      <button id="crm-tab-history" type="button" role="tab" [attr.aria-selected]="drawerTab() === 'history'"
+        (click)="setDrawerTab('history')" class="border-0 border-b-2 border-solid px-3 py-3 text-sm"
+        [class.border-black]="drawerTab() === 'history'" [class.border-transparent]="drawerTab() !== 'history'">
+        Historique
+      </button>
+      <button id="crm-tab-lab-ticket" type="button" role="tab" [attr.aria-selected]="drawerTab() === 'lab-ticket'"
+        (click)="setDrawerTab('lab-ticket')" class="border-0 border-b-2 border-solid px-3 py-3 text-sm"
+        [class.border-black]="drawerTab() === 'lab-ticket'"
+        [class.border-transparent]="drawerTab() !== 'lab-ticket'">
+        Bon de laboratoire
+      </button>
+      <button id="crm-tab-erp" type="button" role="tab" [attr.aria-selected]="drawerTab() === 'erp'"
+        (click)="setDrawerTab('erp')" class="border-0 border-b-2 border-solid px-3 py-3 text-sm"
+        [class.border-black]="drawerTab() === 'erp'" [class.border-transparent]="drawerTab() !== 'erp'">
+        ERP JSON
+      </button>
+    </div>
+
+    <section class="py-5" role="tabpanel" [attr.aria-labelledby]="'crm-tab-' + drawerTab()">
+      @switch (drawerTab()) {
+      @case ('details') {
+      <div class="space-y-6">
+        <dl class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+          <div>
+            <dt class="text-xs text-customText">Opticien</dt>
+            <dd class="m-0 mt-1">{{ order.opticianName }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-customText">Verre</dt>
+            <dd class="m-0 mt-1">{{ order.lensName }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-customText">Monture</dt>
+            <dd class="m-0 mt-1">{{ frameLabel(order.frameType) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-customText">Agent</dt>
+            <dd class="m-0 mt-1">{{ selectedOrderSummary()?.createdByName ?? 'Agent indisponible' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-customText">Total</dt>
+            <dd class="m-0 mt-1 font-semibold">{{ formatMoney(order.totalTnd) }}</dd>
+          </div>
+        </dl>
+
+        <div class="space-y-3">
+          <h3 class="m-0 text-lg font-normal">Prescription</h3>
+          <div class="grid grid-cols-3 border border-solid border-customBorder text-sm">
+            <span class="border-b border-r border-solid border-customBorder p-2 text-xs text-customText">Œil</span>
+            <span class="border-b border-r border-solid border-customBorder p-2 text-xs text-customText">OD</span>
+            <span class="border-b border-solid border-customBorder p-2 text-xs text-customText">OS</span>
+            <span class="border-b border-r border-solid border-customBorder p-2">SPH</span>
+            <span class="border-b border-r border-solid border-customBorder p-2">{{ order.prescription.od.sph }}</span>
+            <span class="border-b border-solid border-customBorder p-2">{{ order.prescription.os.sph }}</span>
+            <span class="border-b border-r border-solid border-customBorder p-2">CYL</span>
+            <span class="border-b border-r border-solid border-customBorder p-2">{{ order.prescription.od.cyl }}</span>
+            <span class="border-b border-solid border-customBorder p-2">{{ order.prescription.os.cyl }}</span>
+            <span class="border-b border-r border-solid border-customBorder p-2">AXE</span>
+            <span class="border-b border-r border-solid border-customBorder p-2">{{ order.prescription.od.axis }}°</span>
+            <span class="border-b border-solid border-customBorder p-2">{{ order.prescription.os.axis }}°</span>
+            <span class="border-b border-r border-solid border-customBorder p-2">ADD</span>
+            <span class="border-b border-r border-solid border-customBorder p-2">{{ order.prescription.od.add }}</span>
+            <span class="border-b border-solid border-customBorder p-2">{{ order.prescription.os.add }}</span>
+            <span class="border-r border-solid border-customBorder p-2">PD</span>
+            <span class="border-r border-solid border-customBorder p-2">{{ order.prescription.od.pd }}</span>
+            <span class="p-2">{{ order.prescription.os.pd }}</span>
+          </div>
+        </div>
+      </div>
+      }
+      @case ('history') {
+      <div class="space-y-4">
+        <h3 class="m-0 text-lg font-normal">Historique de la commande</h3>
+        @if (historyErrorMessage(); as message) {
+        <p class="border border-solid border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">{{ message }}</p>
+        } @else if (orderEvents().length === 0) {
+        <p class="m-0 text-sm text-customText">Aucun événement enregistré.</p>
+        } @else {
+        <ol class="space-y-4">
+          @for (event of orderEvents(); track event.id) {
+          <li class="border-l-2 border-solid border-customBorder pl-4">
+            <p class="m-0 text-sm font-semibold">
+              {{ event.fromStatus ? statusLabel(event.fromStatus) + ' → ' + statusLabel(event.toStatus) : statusLabel(event.toStatus) }}
+            </p>
+            <p class="m-0 mt-1 text-xs text-customText">
+              {{ event.actorName ?? 'Utilisateur' }} ·
+              <time [attr.datetime]="event.createdAt">{{ formatEventDate(event.createdAt) }}</time>
+            </p>
+            @if (event.note) {
+            <p class="m-0 mt-2 whitespace-pre-wrap text-sm">{{ event.note }}</p>
+            }
+          </li>
+          }
+        </ol>
+        }
+      </div>
+      }
+      @case ('lab-ticket') {
+      <div class="space-y-5">
+        <h3 class="m-0 text-lg font-normal">Bon de laboratoire · {{ order.orderNumber }}</h3>
+        <dl class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+          <div>
+            <dt class="text-xs text-customText">Opticien</dt>
+            <dd class="m-0 mt-1">{{ order.opticianName }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-customText">Verre</dt>
+            <dd class="m-0 mt-1">{{ order.lensName }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-customText">Monture</dt>
+            <dd class="m-0 mt-1">{{ frameLabel(order.frameType) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-customText">Traitements</dt>
+            <dd class="m-0 mt-1">{{ order.coatings.length ? order.coatings.join(', ') : 'Aucun' }}</dd>
+          </div>
+        </dl>
+        <h4 class="m-0 text-sm font-semibold">Prescription OD / OS</h4>
+        <div class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+          <p class="m-0 border border-solid border-customBorder p-3">
+            OD · SPH {{ order.prescription.od.sph }} · CYL {{ order.prescription.od.cyl }}
+            · AXE {{ order.prescription.od.axis }}° · ADD {{ order.prescription.od.add }} · PD {{ order.prescription.od.pd }}
+          </p>
+          <p class="m-0 border border-solid border-customBorder p-3">
+            OS · SPH {{ order.prescription.os.sph }} · CYL {{ order.prescription.os.cyl }}
+            · AXE {{ order.prescription.os.axis }}° · ADD {{ order.prescription.os.add }} · PD {{ order.prescription.os.pd }}
+          </p>
+        </div>
+        <div class="space-y-1">
+          <h4 class="m-0 text-sm font-semibold">Notes de fabrication</h4>
+          <p class="m-0 whitespace-pre-wrap border border-solid border-customBorder p-3 text-sm">
+            {{ order.labNotes || 'Aucune note de fabrication.' }}
+          </p>
+        </div>
+      </div>
+      }
+      @case ('erp') {
+      <div class="space-y-3">
+        <h3 class="m-0 text-lg font-normal">Aperçu du payload ERP</h3>
+        <p class="m-0 text-xs text-customText">Aperçu informatif, aucune donnée n’est envoyée à un ERP.</p>
+        <pre class="overflow-x-auto border border-solid border-customBorder bg-[#F8F8F8] p-4 text-xs">{{ erpPayload() }}</pre>
+      </div>
+      }
+      }
+    </section>
+
+    <section class="space-y-3 border-t border-solid border-customBorder pt-5">
+      <h3 class="m-0 text-lg font-normal">Actions disponibles</h3>
+      @if (transitionErrorMessage(); as message) {
+      <p class="border border-solid border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">{{ message }}</p>
+      }
+
+      @if (transitionsFor(order).length === 0) {
+      <p class="m-0 text-sm text-customText">Aucune action disponible pour votre rôle à cette étape.</p>
+      } @else {
+      <div class="flex flex-wrap gap-2">
+        @for (nextStatus of transitionsFor(order); track nextStatus) {
+        @if (nextStatus !== 'changes_requested') {
+        <button type="button" data-testid="crm-transition" [attr.data-next-status]="nextStatus"
+          [disabled]="isTransitioning()"
+          (click)="transitionSelectedOrder(nextStatus)"
+          class="bg-black px-4 py-3 text-sm text-white hover:bg-zinc-800 disabled:opacity-50">
+          {{ isTransitioning() ? 'Enregistrement…' : transitionLabel(nextStatus) }}
+        </button>
+        }
+        }
+      </div>
+      }
+
+      @if (transitionsFor(order).includes('changes_requested')) {
+      <div class="space-y-2">
+        <label for="crmReviewNote" class="block text-sm">Commentaire de révision</label>
+        <textarea id="crmReviewNote" rows="3" maxlength="1000" [value]="reviewNote()"
+          (input)="updateReviewNote($event)" placeholder="Précisez les corrections attendues…"
+          class="w-full resize-y border border-solid border-customBorder bg-white p-3 text-sm focus:border-black focus:outline-none"></textarea>
+        <button type="button" data-testid="crm-transition" data-next-status="changes_requested"
+          [disabled]="isTransitioning()"
+          (click)="transitionSelectedOrder('changes_requested')"
+          class="border border-solid border-customBorder px-4 py-3 text-sm hover:bg-[#EEEEEE] disabled:opacity-50">
+          {{ isTransitioning() ? 'Enregistrement…' : transitionLabel('changes_requested') }}
+        </button>
+      </div>
+      }
+    </section>
+    }
+  </aside>
+</div>
+}

@@ -61,11 +61,13 @@ export function parseOrderSummaries(data: unknown): OrderSummary[] {
             : typeof total === 'string' && total.trim() !== ''
                 ? Number(total)
                 : Number.NaN;
+        const createdBy = isRecord(row) ? row['created_by'] : undefined;
 
         if (
             !isRecord(row)
             || typeof row['id'] !== 'string'
             || typeof row['order_number'] !== 'string'
+            || typeof createdBy !== 'string'
             || !isOrderStatus(row['status'])
             || !Number.isFinite(totalTnd)
             || totalTnd < 0
@@ -81,6 +83,8 @@ export function parseOrderSummaries(data: unknown): OrderSummary[] {
             status: row['status'],
             totalTnd,
             createdAt: row['created_at'],
+            createdBy,
+            createdByName: relatedFullName(row['created_by_profile']),
             opticianName: relatedName(row['opticians']) ?? 'Opticien indisponible',
             lensName: relatedName(row['lens_catalog']) ?? 'Verre archivé ou indisponible',
         };
@@ -370,6 +374,27 @@ export function orderStatusLabel(status: OrderStatus): string {
         dispatched: 'Expédiée',
     };
     return labels[status];
+}
+
+const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
+    draft: ['submitted'],
+    submitted: ['approved', 'changes_requested'],
+    changes_requested: ['submitted'],
+    approved: ['in_production'],
+    in_production: ['dispatched'],
+    dispatched: [],
+};
+
+export function availableOrderTransitions(status: OrderStatus, role: UserRole): OrderStatus[] {
+    if (role === 'sales_agent') {
+        return status === 'draft' || status === 'changes_requested' ? ['submitted'] : [];
+    }
+
+    return [...ORDER_STATUS_TRANSITIONS[status]];
+}
+
+export function isAllowedOrderTransition(from: OrderStatus, to: OrderStatus): boolean {
+    return ORDER_STATUS_TRANSITIONS[from].includes(to);
 }
 
 export function formatOrderDate(value: string): string {

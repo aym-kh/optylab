@@ -116,6 +116,8 @@ export interface OrderSummary {
     status: OrderStatus;
     totalTnd: number;
     createdAt: string;
+    createdBy: string;
+    createdByName: string | null;
     opticianName: string;
     lensName: string;
 }

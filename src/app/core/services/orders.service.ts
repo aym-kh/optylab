@@ -6,6 +6,7 @@ import {
   parseOrderEvents,
   parseOrderNotes,
   parseOrderSummaries,
+  isAllowedOrderTransition,
 } from '../../util/helpers';
 import type {
   CreateOrderInput,
@@ -15,6 +16,7 @@ import type {
   OrderNote,
   OrderOptions,
   OrderReviewDecision,
+  OrderStatus,
   OrderSummary,
 } from '../../shared/types';
 import { SupabaseService } from './supabase.service';
@@ -26,7 +28,9 @@ export class OrdersService {
   async loadOrders(): Promise<OrderSummary[]> {
     const { data, error } = await this.supabase.client
       .from('orders')
-      .select('id, order_number, status, total_tnd, created_at, opticians(name), lens_catalog(name)')
+      .select(
+        'id, order_number, status, total_tnd, created_at, created_by, created_by_profile:profiles!orders_created_by_fkey(full_name), opticians(name), lens_catalog(name)',
+      )
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -252,6 +256,46 @@ export class OrdersService {
 
     if (!data || typeof data.id !== 'string') {
       throw new Error('La base de données n’a pas confirmé la décision de révision.');
+    }
+  }
+
+  async transitionOrder(
+    id: string,
+    currentStatus: OrderStatus,
+    nextStatus: OrderStatus,
+    reviewNote = '',
+  ): Promise<void> {
+    if (!isAllowedOrderTransition(currentStatus, nextStatus)) {
+      throw new Error('Cette transition de commande n’est pas autorisée.');
+    }
+
+    const trimmedNote = reviewNote.trim();
+    if (nextStatus === 'changes_requested' && !trimmedNote) {
+      throw new Error('Un commentaire est requis pour demander des modifications.');
+    }
+
+    const updates = {
+      status: nextStatus,
+      ...(nextStatus === 'changes_requested'
+        ? { review_note: trimmedNote }
+        : nextStatus === 'approved'
+          ? { review_note: null }
+          : {}),
+    };
+    const { data, error } = await this.supabase.client
+      .from('orders')
+      .update(updates)
+      .eq('id', id)
+      .eq('status', currentStatus)
+      .select('id')
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Impossible de faire avancer la commande : ${error.message}`);
+    }
+
+    if (!data || typeof data.id !== 'string') {
+      throw new Error('La commande a changé ou n’est plus accessible. Rechargez la page et réessayez.');
     }
   }
 }
