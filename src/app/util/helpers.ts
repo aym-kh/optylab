@@ -9,6 +9,7 @@ import type {
     OpticianTier,
     OrderDetails,
     OrderEvent,
+    OrderNote,
     OrderStatus,
     OrderSummary,
     PrescriptionEye,
@@ -163,6 +164,39 @@ export function parseOrderEvents(data: unknown): OrderEvent[] {
             note: typeof row['note'] === 'string' ? row['note'] : null,
             createdAt: row['created_at'],
             actorName: relatedFullName(row['profiles']),
+        };
+    });
+}
+
+export function parseOrderNotes(data: unknown): OrderNote[] {
+    if (!Array.isArray(data)) {
+        throw new Error('La réponse des notes de commande est invalide.');
+    }
+
+    return data.map((row: unknown) => {
+        const authorIdValue = isRecord(row) ? row['author_id'] : undefined;
+        const authorId = typeof authorIdValue === 'string' ? authorIdValue : null;
+        if (
+            !isRecord(row)
+            || typeof row['id'] !== 'string'
+            || typeof row['order_id'] !== 'string'
+            || (authorIdValue !== null && typeof authorIdValue !== 'string')
+            || typeof row['author_name'] !== 'string'
+            || typeof row['note'] !== 'string'
+            || row['note'].trim() === ''
+            || typeof row['created_at'] !== 'string'
+            || !Number.isFinite(Date.parse(row['created_at']))
+        ) {
+            throw new Error('Une note retournée par la base de données est invalide.');
+        }
+
+        return {
+            id: row['id'],
+            orderId: row['order_id'],
+            authorId,
+            authorName: row['author_name'],
+            note: row['note'],
+            createdAt: row['created_at'],
         };
     });
 }

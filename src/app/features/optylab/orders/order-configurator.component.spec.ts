@@ -20,6 +20,8 @@ describe('OrderConfiguratorComponent', () => {
     loadOptions: ReturnType<typeof vi.fn>;
     loadOrder: ReturnType<typeof vi.fn>;
     loadOrderEvents: ReturnType<typeof vi.fn>;
+    loadOrderNotes: ReturnType<typeof vi.fn>;
+    addOrderNote: ReturnType<typeof vi.fn>;
     createOrder: ReturnType<typeof vi.fn>;
     updateOrder: ReturnType<typeof vi.fn>;
     reviewOrder: ReturnType<typeof vi.fn>;
@@ -61,6 +63,15 @@ describe('OrderConfiguratorComponent', () => {
       loadOptions: vi.fn().mockResolvedValue(options),
       loadOrder: vi.fn(),
       loadOrderEvents: vi.fn().mockResolvedValue([]),
+      loadOrderNotes: vi.fn().mockResolvedValue([]),
+      addOrderNote: vi.fn().mockResolvedValue({
+        id: 'note-1',
+        orderId: 'order-1',
+        authorId: 'lead-1',
+        authorName: 'Nadia Lead',
+        note: 'À vérifier avant production.',
+        createdAt: '2026-12-01T10:30:00.000Z',
+      }),
       createOrder: vi.fn().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'ORD-2026-1234',
@@ -314,6 +325,112 @@ describe('OrderConfiguratorComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[data-testid="review-actions"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="add-order-note"]')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('n’est pas modifiable');
+  });
+
+  it('shows the requester and date for a change-request note', async () => {
+    routeState.id = 'order-1';
+    ordersService.loadOrder.mockResolvedValue({
+      id: 'order-1',
+      orderNumber: 'ORD-2026-1234',
+      status: 'changes_requested',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      opticianId: optician.id,
+      opticianName: optician.name,
+      lensId: lens.id,
+      lensName: lens.name,
+      frameType: 'full_rim',
+      prescription: {
+        od: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+        os: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+      },
+      coatings: [],
+      discountPct: 0,
+      subtotalTnd: 100,
+      totalTnd: 100,
+      labNotes: '',
+      reviewNote: 'Veuillez corriger la prescription OD.',
+    });
+    ordersService.loadOrderEvents.mockResolvedValue([{
+      id: 'event-1',
+      fromStatus: 'submitted',
+      toStatus: 'changes_requested',
+      note: 'Veuillez corriger la prescription OD.',
+      createdAt: '2026-12-01T11:30:00.000Z',
+      actorName: 'Nadia Lead',
+    }]);
+
+    fixture.componentInstance.ngOnInit();
+    await vi.waitFor(() => expect(fixture.componentInstance.isLoading()).toBe(false));
+    fixture.detectChanges();
+
+    const reviewNoteMeta = fixture.nativeElement.querySelector('[data-testid="review-note-meta"]') as HTMLElement;
+    expect(reviewNoteMeta.textContent).toContain('Nadia Lead');
+    expect(reviewNoteMeta.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-01T11:30:00.000Z');
+  });
+
+  it('lets Team Leads append and view internal order notes', async () => {
+    authUser.set({
+      id: 'lead-1',
+      email: 'nadia.lead@optiflow.demo',
+      full_name: 'Nadia Lead',
+      role: 'team_lead',
+    });
+    routeState.id = 'order-1';
+    ordersService.loadOrder.mockResolvedValue({
+      id: 'order-1',
+      orderNumber: 'ORD-2026-1234',
+      status: 'submitted',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      opticianId: optician.id,
+      opticianName: optician.name,
+      lensId: lens.id,
+      lensName: lens.name,
+      frameType: 'full_rim',
+      prescription: {
+        od: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+        os: { sph: -1, cyl: -0.5, axis: 90, add: 0, pd: 31 },
+      },
+      coatings: [],
+      discountPct: 0,
+      subtotalTnd: 100,
+      totalTnd: 100,
+      labNotes: '',
+      reviewNote: null,
+    });
+    ordersService.loadOrderNotes.mockResolvedValue([{
+      id: 'note-old',
+      orderId: 'order-1',
+      authorId: 'lead-2',
+      authorName: 'Karim Lead',
+      note: 'Vérifier la disponibilité des verres.',
+      createdAt: '2026-12-01T09:00:00.000Z',
+    }]);
+
+    fixture.componentInstance.ngOnInit();
+    await vi.waitFor(() => expect(fixture.componentInstance.isLoading()).toBe(false));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Karim Lead');
+    expect(fixture.nativeElement.textContent).toContain('Vérifier la disponibilité des verres.');
+    expect((fixture.nativeElement.querySelector('li time') as HTMLTimeElement).dateTime)
+      .toBe('2026-12-01T09:00:00.000Z');
+
+    const noteInput = fixture.nativeElement.querySelector('#newOrderNote') as HTMLTextAreaElement;
+    noteInput.value = 'À vérifier avant production.';
+    noteInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('[data-testid="add-order-note"]').click();
+
+    await vi.waitFor(() => expect(ordersService.addOrderNote).toHaveBeenCalledWith(
+      'order-1',
+      'À vérifier avant production.',
+    ));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Nadia Lead');
+    expect(fixture.nativeElement.textContent).toContain('À vérifier avant production.');
+    expect((fixture.nativeElement.querySelector('#newOrderNote') as HTMLTextAreaElement).value).toBe('');
   });
 });

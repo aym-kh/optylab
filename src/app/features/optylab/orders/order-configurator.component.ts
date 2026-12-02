@@ -10,6 +10,7 @@ import type {
   OrderDetails,
   OrderConfiguratorForm,
   OrderEvent,
+  OrderNote,
   OrderReviewDecision,
   OpticianOption,
 } from '../../../shared/types';
@@ -57,6 +58,11 @@ export class OrderConfiguratorComponent implements OnInit {
   readonly orderId = signal<string | null>(null);
   readonly orderEvents = signal<OrderEvent[]>([]);
   readonly eventsErrorMessage = signal<string | null>(null);
+  readonly orderNotes = signal<OrderNote[]>([]);
+  readonly notesLoading = signal(false);
+  readonly notesErrorMessage = signal<string | null>(null);
+  readonly isAddingNote = signal(false);
+  readonly newOrderNote = signal('');
   readonly reviewNote = signal('');
   readonly isReviewing = signal(false);
   readonly isTeamLead = computed(() => this.authStore.user()?.role === 'team_lead');
@@ -139,11 +145,14 @@ export class OrderConfiguratorComponent implements OnInit {
     this.isLoading.set(true);
     this.loadErrorMessage.set(null);
     this.eventsErrorMessage.set(null);
+    this.notesErrorMessage.set(null);
+    this.notesLoading.set(false);
 
     try {
       const orderId = this.route.snapshot.paramMap.get('id');
       this.orderId.set(orderId);
       this.orderEvents.set([]);
+      this.orderNotes.set([]);
       const [options, order] = await Promise.all([
         this.ordersService.loadOptions(),
         orderId ? this.ordersService.loadOrder(orderId) : Promise.resolve(null),
@@ -170,6 +179,14 @@ export class OrderConfiguratorComponent implements OnInit {
           this.orderEvents.set(await this.ordersService.loadOrderEvents(order.id));
         } catch (error: unknown) {
           this.eventsErrorMessage.set(orderErrorMessage(error));
+        }
+        this.notesLoading.set(true);
+        try {
+          this.orderNotes.set(await this.ordersService.loadOrderNotes(order.id));
+        } catch (error: unknown) {
+          this.notesErrorMessage.set(orderErrorMessage(error));
+        } finally {
+          this.notesLoading.set(false);
         }
       }
     } catch (error: unknown) {
@@ -282,6 +299,29 @@ export class OrderConfiguratorComponent implements OnInit {
   protected updateReviewNote(event: Event): void {
     if (event.target instanceof HTMLTextAreaElement) {
       this.reviewNote.set(event.target.value);
+    }
+  }
+
+  protected async addOrderNote(note: string): Promise<void> {
+    const order = this.order();
+    if (!this.isTeamLead() || !order) {
+      this.errorMessage.set('Vous ne pouvez pas ajouter de note à cette commande.');
+      return;
+    }
+
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.isAddingNote.set(true);
+    try {
+      const createdNote = await this.ordersService.addOrderNote(order.id, note);
+      this.orderNotes.update((notes) => [createdNote, ...notes]);
+      this.notesErrorMessage.set(null);
+      this.newOrderNote.set('');
+      this.successMessage.set('La note a été ajoutée à la commande.');
+    } catch (error: unknown) {
+      this.errorMessage.set(orderErrorMessage(error));
+    } finally {
+      this.isAddingNote.set(false);
     }
   }
 

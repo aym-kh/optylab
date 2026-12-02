@@ -141,6 +141,88 @@ describe('OrdersService', () => {
     expect(eq).toHaveBeenCalledWith('order_id', 'order-1');
   });
 
+  it('loads internal notes with their author and timestamp', async () => {
+    const orderBy = vi.fn().mockResolvedValue({
+      data: [{
+        id: 'note-1',
+        order_id: 'order-1',
+        author_id: 'lead-1',
+        author_name: 'Nadia Lead',
+        note: 'À vérifier avant production.',
+        created_at: '2026-12-01T10:30:00.000Z',
+      }],
+      error: null,
+    });
+    const eq = vi.fn().mockReturnValue({ order: orderBy });
+    const select = vi.fn().mockReturnValue({ eq });
+    const client = {
+      from: vi.fn().mockReturnValue({ select }),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        OrdersService,
+        { provide: SupabaseService, useValue: { client } },
+      ],
+    });
+
+    const service = TestBed.inject(OrdersService);
+    await expect(service.loadOrderNotes('order-1')).resolves.toEqual([
+      {
+        id: 'note-1',
+        orderId: 'order-1',
+        authorId: 'lead-1',
+        authorName: 'Nadia Lead',
+        note: 'À vérifier avant production.',
+        createdAt: '2026-12-01T10:30:00.000Z',
+      },
+    ]);
+    expect(client.from).toHaveBeenCalledWith('order_notes');
+    expect(eq).toHaveBeenCalledWith('order_id', 'order-1');
+    expect(orderBy).toHaveBeenCalledWith('created_at', { ascending: false });
+  });
+
+  it('adds an internal order note using trimmed text', async () => {
+    const single = vi.fn().mockResolvedValue({
+      data: {
+        id: 'note-1',
+        order_id: 'order-1',
+        author_id: 'lead-1',
+        author_name: 'Nadia Lead',
+        note: 'À vérifier avant production.',
+        created_at: '2026-12-01T10:30:00.000Z',
+      },
+      error: null,
+    });
+    const select = vi.fn().mockReturnValue({ single });
+    const insert = vi.fn().mockReturnValue({ select });
+    const client = {
+      from: vi.fn().mockReturnValue({ insert }),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        OrdersService,
+        { provide: SupabaseService, useValue: { client } },
+      ],
+    });
+
+    const service = TestBed.inject(OrdersService);
+    await expect(service.addOrderNote('order-1', '  À vérifier avant production.  ')).resolves.toEqual({
+      id: 'note-1',
+      orderId: 'order-1',
+      authorId: 'lead-1',
+      authorName: 'Nadia Lead',
+      note: 'À vérifier avant production.',
+      createdAt: '2026-12-01T10:30:00.000Z',
+    });
+    expect(client.from).toHaveBeenCalledWith('order_notes');
+    expect(insert).toHaveBeenCalledWith({
+      order_id: 'order-1',
+      note: 'À vérifier avant production.',
+    });
+  });
+
   it('creates a draft first, then submits it for review', async () => {
     const single = vi.fn().mockResolvedValue({
       data: { id: 'order-1', order_number: 'ORD-2026-ABCD1234' },

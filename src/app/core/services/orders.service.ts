@@ -4,6 +4,7 @@ import {
   parseOpticians,
   parseOrderDetails,
   parseOrderEvents,
+  parseOrderNotes,
   parseOrderSummaries,
 } from '../../util/helpers';
 import type {
@@ -11,6 +12,7 @@ import type {
   CreatedOrder,
   OrderDetails,
   OrderEvent,
+  OrderNote,
   OrderOptions,
   OrderReviewDecision,
   OrderSummary,
@@ -66,6 +68,44 @@ export class OrdersService {
     }
 
     return parseOrderEvents(data);
+  }
+
+  async loadOrderNotes(orderId: string): Promise<OrderNote[]> {
+    const { data, error } = await this.supabase.client
+      .from('order_notes')
+      .select('id, order_id, author_id, author_name, note, created_at')
+      .eq('order_id', orderId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Impossible de charger les notes de la commande : ${error.message}`);
+    }
+
+    return parseOrderNotes(data);
+  }
+
+  async addOrderNote(orderId: string, note: string): Promise<OrderNote> {
+    const trimmedNote = note.trim();
+    if (!trimmedNote || trimmedNote.length > 1000) {
+      throw new Error('Une note doit contenir entre 1 et 1 000 caractères.');
+    }
+
+    const { data, error } = await this.supabase.client
+      .from('order_notes')
+      .insert({ order_id: orderId, note: trimmedNote })
+      .select('id, order_id, author_id, author_name, note, created_at')
+      .single();
+
+    if (error) {
+      throw new Error(`Impossible d’enregistrer la note : ${error.message}`);
+    }
+
+    const [createdNote] = parseOrderNotes([data]);
+    if (!createdNote) {
+      throw new Error('La base de données n’a pas retourné la note enregistrée.');
+    }
+
+    return createdNote;
   }
 
   async loadOptions(): Promise<OrderOptions> {

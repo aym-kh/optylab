@@ -81,8 +81,12 @@
       </p-tabpanel>
       <p-tabpanel value="notes">
         <app-order-notes-tab [form]="form" [order]="order()" [canEdit]="canEdit()" [isTeamLead]="isTeamLead()"
-          [isReviewing]="isReviewing()" [reviewNote]="reviewNote()" (reviewNoteChange)="reviewNote.set($event)"
-          (reviewDecision)="decideOrder($event)" />
+          [isReviewing]="isReviewing()" [reviewNote]="reviewNote()" [orderEvents]="orderEvents()"
+          [notes]="orderNotes()"
+          [notesLoading]="notesLoading()" [notesErrorMessage]="notesErrorMessage()"
+          [isAddingNote]="isAddingNote()" [newOrderNote]="newOrderNote()"
+          (newOrderNoteChange)="newOrderNote.set($event)" (addNote)="addOrderNote($event)"
+          (reviewNoteChange)="reviewNote.set($event)" (reviewDecision)="decideOrder($event)" />
       </p-tabpanel>
     </p-tabpanels>
   </p-tabs>

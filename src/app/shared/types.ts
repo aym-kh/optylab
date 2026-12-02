@@ -148,6 +148,15 @@ export interface OrderEvent {
     actorName: string | null;
 }
 
+export interface OrderNote {
+    id: string;
+    orderId: string;
+    authorId: string | null;
+    authorName: string;
+    note: string;
+    createdAt: string;
+}
+
 export interface FrameTypeOption {
     value: FrameType;
     label: string;
