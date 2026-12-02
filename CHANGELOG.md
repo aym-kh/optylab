@@ -11,6 +11,8 @@ the GitHub Actions Netlify deployment.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-02
+
 ### Fixed
 
 - Connected the dashboard logout button to Supabase sign-out and redirect to the login page.
@@ -27,3 +29,4 @@ the GitHub Actions Netlify deployment.
 ### Changed
 
 - Order notes and change requests display their author and date, with a two-column notes layout and sticky inputs.
+
