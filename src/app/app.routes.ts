@@ -22,8 +22,40 @@ export const routes: Routes = [
       },
       {
         path: 'optylab',
-        pathMatch: 'full',
-        redirectTo: 'home',
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            redirectTo: 'orders',
+          },
+          {
+            path: 'orders',
+            children: [
+              {
+                path: '',
+                pathMatch: 'full',
+                loadComponent: () =>
+                  import('./features/optylab/orders-list/orders-list.component').then(
+                    ({ OrdersListComponent }) => OrdersListComponent,
+                  ),
+              },
+              {
+                path: 'new',
+                loadComponent: () =>
+                  import('./features/optylab/orders/order-configurator.component').then(
+                    ({ OrderConfiguratorComponent }) => OrderConfiguratorComponent,
+                  ),
+              },
+              {
+                path: ':id',
+                loadComponent: () =>
+                  import('./features/optylab/orders/order-configurator.component').then(
+                    ({ OrderConfiguratorComponent }) => OrderConfiguratorComponent,
+                  ),
+              },
+            ],
+          },
+        ],
       },
     ],
   },

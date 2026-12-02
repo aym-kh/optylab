@@ -1,0 +1,139 @@
+<div [formGroup]="form()" class="grid gap-5 lg:grid-cols-2 lg:items-start">
+  <div class="space-y-5">
+    @if (order()?.status === 'changes_requested' && order()?.reviewNote; as note) {
+    <section class="space-y-2 border border-solid border-amber-300 bg-amber-50 p-4 text-sm" role="status">
+      <h2 class="m-0 font-semibold">Modifications demandées</h2>
+      @if (reviewRequestEvent(); as event) {
+      <p class="m-0 text-xs text-customText" data-testid="review-note-meta">
+        {{ event.actorName ?? 'Utilisateur' }} ·
+        <time data-testid="review-note-date" [attr.datetime]="event.createdAt">{{ formatDate(event.createdAt) }}</time>
+      </p>
+      } @else {
+      <p class="m-0 text-xs text-customText">Auteur et date indisponibles.</p>
+      }
+      @if (shouldShowReviewNoteText(note)) {
+      <p class="m-0 whitespace-pre-wrap" data-testid="review-request-note-text">{{ note }}</p>
+      }
+    </section>
+    }
+
+    <section class="space-y-4 border border-solid border-customBorder p-4 sm:p-6">
+      <div class="space-y-1">
+        <h2 class="m-0 text-lg font-normal">Notes pour le laboratoire</h2>
+        <p class="m-0 text-sm text-customText">
+          Précisions utiles à la fabrication.
+        </p>
+      </div>
+      <p class="m-0 min-h-16 whitespace-pre-wrap text-sm">
+        {{ (canEdit() ? form().controls.labNotes.value : order()?.labNotes) || 'Aucune note pour le laboratoire.' }}
+      </p>
+    </section>
+
+    @if (order(); as currentOrder) {
+    <section class="space-y-4 border border-solid border-customBorder p-4 sm:p-6">
+      <div class="space-y-1">
+        <h2 class="m-0 text-lg font-normal">Notes internes</h2>
+        <p class="m-0 text-sm text-customText">
+          Les commentaires de l’équipe sont conservés ici, avec leur auteur et leur date.
+        </p>
+      </div>
+
+      @if (notesErrorMessage(); as message) {
+      <p class="border border-solid border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">
+        {{ message }}
+      </p>
+      } @else if (notesLoading()) {
+      <p class="m-0 text-sm text-customText" role="status">Chargement des notes…</p>
+      } @else if (notes().length === 0) {
+      <p class="m-0 text-sm text-customText">Aucune note interne pour le moment.</p>
+      } @else {
+      <ol class="space-y-3">
+        @for (note of notes(); track note.id) {
+        <li class="space-y-2 border border-solid border-customBorder bg-[#EEEEEE] p-4">
+          <div class="flex flex-wrap justify-between gap-2 text-xs">
+            <span class="font-semibold">{{ note.authorName }}</span>
+            <time class="text-customText" [attr.datetime]="note.createdAt">{{ formatDate(note.createdAt) }}</time>
+          </div>
+          <p class="m-0 whitespace-pre-wrap text-sm" data-testid="internal-order-note-text">{{ note.note }}</p>
+        </li>
+        }
+      </ol>
+      }
+    </section>
+    } @else {
+    <section class="border border-solid border-customBorder p-4 sm:p-6">
+      <h2 class="m-0 text-lg font-normal">Notes internes</h2>
+      <p class="m-0 mt-2 text-sm text-customText">Enregistrez la commande pour ajouter des notes internes.</p>
+    </section>
+    }
+  </div>
+
+  <div class="space-y-5 lg:sticky lg:top-4">
+    @if (canEdit()) {
+    <section class="space-y-4 border border-solid border-customBorder p-4 sm:p-6">
+      <div class="space-y-1">
+        <h2 class="m-0 text-lg font-normal">Modifier les notes du laboratoire</h2>
+        <p class="m-0 text-sm text-customText">Limite de 1 000 caractères.</p>
+      </div>
+      <div class="space-y-2">
+        <label for="labNotes" class="block text-sm">Notes de fabrication</label>
+        <textarea id="labNotes" formControlName="labNotes" rows="5" maxlength="1000"
+          placeholder="Précisions utiles pour la fabrication…"
+          class="w-full resize-y border border-solid border-customBorder bg-white p-3 text-sm focus:border-black focus:outline-none"></textarea>
+        @if (shouldShowError(form().controls.labNotes)) {
+        <p class="m-0 text-xs text-red-700">{{ errorFor(form().controls.labNotes) }}</p>
+        }
+      </div>
+    </section>
+    }
+
+    @if (order() && isTeamLead()) {
+    <section class="space-y-2 border border-solid border-customBorder p-4 sm:p-6">
+      <label for="newOrderNote" class="block text-sm">Ajouter une note interne</label>
+      <textarea id="newOrderNote" rows="3" maxlength="1000" [value]="newOrderNote()"
+        (input)="updateNewOrderNote($event)" placeholder="Saisissez un commentaire interne…"
+        class="w-full resize-y border border-solid border-customBorder bg-white p-3 text-sm focus:border-black focus:outline-none"></textarea>
+      <div class="flex justify-end">
+        <button type="button" data-testid="add-order-note" [disabled]="isAddingNote() || !newOrderNote().trim()"
+          (click)="addNote.emit(newOrderNote().trim())"
+          class="bg-black px-4 py-3 text-sm text-white hover:bg-zinc-800 disabled:opacity-50">
+          {{ isAddingNote() ? 'Ajout…' : 'Ajouter la note' }}
+        </button>
+      </div>
+    </section>
+    }
+
+    @if (isTeamLead() && order()?.status === 'submitted') {
+    <section class="space-y-4 border border-solid border-customBorder bg-[#EEEEEE] p-4 sm:p-6"
+      data-testid="review-actions">
+      <div class="space-y-1">
+        <h2 class="m-0 text-lg font-normal">Révision Team Lead</h2>
+        <p class="m-0 text-sm text-customText">
+          Approuvez la commande ou demandez des modifications avec un commentaire destiné à l’agent.
+        </p>
+        <p class="m-0 text-xs text-customText">
+          Enregistrez d’abord les éventuelles modifications apportées aux détails de la commande.
+        </p>
+      </div>
+      <div class="space-y-2">
+        <label for="reviewNote" class="block text-sm">Commentaire de révision</label>
+        <textarea id="reviewNote" rows="3" [value]="reviewNote()" (input)="updateReviewNote($event)"
+          placeholder="Précisez les corrections attendues si vous retournez la commande…"
+          class="w-full resize-y border border-solid border-customBorder bg-white p-3 text-sm focus:border-black focus:outline-none"></textarea>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button type="button" data-testid="request-changes" [disabled]="isReviewing()"
+          (click)="reviewDecision.emit('changes_requested')"
+          class="border border-solid border-customBorder px-4 py-3 text-sm hover:bg-white disabled:opacity-50">
+          Demander des modifications
+        </button>
+        <button type="button" data-testid="approve-order" [disabled]="isReviewing()"
+          (click)="reviewDecision.emit('approved')"
+          class="bg-black px-4 py-3 text-sm text-white hover:bg-zinc-800 disabled:opacity-50">
+          {{ isReviewing() ? 'Enregistrement…' : 'Approuver la commande' }}
+        </button>
+      </div>
+    </section>
+    }
+  </div>
+</div>

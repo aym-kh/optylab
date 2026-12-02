@@ -1,0 +1,109 @@
+<main class="w-full mx-auto mt-12 space-y-8 px-4 font-mono lg:px-0">
+  <a routerLink="/dashboard/home" class="inline-flex items-center gap-2 text-sm text-customText hover:text-black">
+    <span aria-hidden="true">←</span>
+    Retour aux applications
+  </a>
+
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div class="space-y-2">
+      <small class="font-thin text-customText">OPTYLAB</small>
+      <h1 class="m-0 text-4xl font-normal leading-tight">Commandes</h1>
+      <p class="m-0 text-sm text-customText">Consultez et suivez vos commandes laboratoire.</p>
+    </div>
+    <a routerLink="/dashboard/optylab/orders/new"
+      class="inline-flex items-center gap-2 bg-black px-4 py-3 text-sm text-white no-underline hover:bg-zinc-800">
+      <span aria-hidden="true">＋</span>
+      Nouvelle commande
+    </a>
+  </header>
+
+  @if (errorMessage(); as message) {
+  <div class="space-y-3 border border-solid border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert">
+    <p class="m-0">{{ message }}</p>
+    <button type="button" class="underline" (click)="loadOrders()">Réessayer</button>
+  </div>
+  } @else if (isLoading()) {
+  <p class="border border-solid border-customBorder p-6 text-sm text-customText" role="status">
+    Chargement des commandes…
+  </p>
+  } @else if (orders().length === 0) {
+  <section class="space-y-3 border border-solid border-customBorder bg-[#EEEEEE] p-8 text-center">
+    <h2 class="m-0 text-xl font-normal">Aucune commande pour le moment</h2>
+    <p class="m-0 text-sm text-customText">Créez une commande pour la retrouver ici.</p>
+    <a routerLink="/dashboard/optylab/orders/new"
+      class="inline-block bg-black px-4 py-3 text-sm text-white no-underline hover:bg-zinc-800">
+      Créer une commande
+    </a>
+  </section>
+  } @else {
+  <section class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="m-0 text-sm text-customText" aria-live="polite">
+        {{ filteredOrders().length }} commande{{ filteredOrders().length === 1 ? '' : 's' }}
+      </p>
+      <label class="flex w-full max-w-sm items-center gap-2 border border-solid border-customBorder bg-white px-3">
+        <span class="text-sm text-customText" aria-hidden="true">⌕</span>
+        <span class="sr-only">Rechercher une commande</span>
+        <input type="search" placeholder="N° de commande, opticien, statut…"
+          class="w-full border-0 bg-transparent py-3 text-sm outline-none" (input)="updateSearch($event)" />
+      </label>
+    </div>
+
+    <div class="overflow-x-auto border border-solid border-customBorder">
+      <p-table [value]="filteredOrders()" [paginator]="filteredOrders().length > 10" [rows]="10" [rowHover]="true"
+        [sortField]="'createdAt'" [sortOrder]="-1" [showCurrentPageReport]="filteredOrders().length > 10"
+        [tableStyle]="{ 'min-width': '680px' }"
+        currentPageReportTemplate="Affichage {first} à {last} sur {totalRecords}">
+        <ng-template #header>
+          <tr class="text-left text-xs uppercase text-customText">
+            <th pSortableColumn="orderNumber" class="p-3">
+              Commande <p-sortIcon field="orderNumber" />
+            </th>
+            <th pSortableColumn="createdAt" class="p-3">
+              Date <p-sortIcon field="createdAt" />
+            </th>
+            <th pSortableColumn="opticianName" class="p-3">
+              Opticien <p-sortIcon field="opticianName" />
+            </th>
+            <th class="p-3">Verre</th>
+            <th pSortableColumn="status" class="p-3">
+              Statut <p-sortIcon field="status" />
+            </th>
+            <th pSortableColumn="totalTnd" class="p-3 text-right">
+              Total <p-sortIcon field="totalTnd" />
+            </th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-order>
+          <tr class="border-t border-solid border-customBorder text-sm">
+            <td class="whitespace-nowrap p-3 font-semibold">
+              <a [routerLink]="['/dashboard/optylab/orders', order.id]"
+                class="text-black underline-offset-2 hover:underline">
+                {{ order.orderNumber }}
+              </a>
+            </td>
+            <td class="whitespace-nowrap p-3">{{ formatDate(order.createdAt) }}</td>
+            <td class="p-3">
+              <span class="block">{{ order.opticianName }}</span>
+            </td>
+            <td class="p-3">{{ order.lensName }}</td>
+            <td class="p-3">
+              <span class="inline-block border border-solid border-customBorder bg-[#EEEEEE] px-2 py-1 text-xs">
+                {{ statusLabel(order.status) }}
+              </span>
+            </td>
+            <td class="whitespace-nowrap p-3 text-right">{{ formatTnd(order.totalTnd) }}</td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="6" class="p-6 text-center text-sm text-customText">
+              Aucune commande ne correspond à cette recherche.
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  </section>
+  }
+</main>

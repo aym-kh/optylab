@@ -1,0 +1,109 @@
+<main class="w-full mx-auto mt-12 space-y-8 px-4 font-mono lg:px-0">
+  <a [routerLink]="orderId() ? '/dashboard/optylab/orders' : '/dashboard/home'"
+    class="inline-flex items-center gap-2 text-sm text-customText hover:text-black">
+    <span aria-hidden="true">←</span>
+    {{ orderId() ? 'Retour aux commandes' : 'Retour aux applications' }}
+  </a>
+
+  <header class="space-y-3">
+    <small class="font-thin text-customText">
+      OPTYLAB · {{ orderId() ? 'COMMANDE' : 'NOUVELLE COMMANDE' }}
+    </small>
+    <h1 class="m-0 text-4xl font-normal leading-tight">
+      @if (order(); as currentOrder) {
+      {{ readOnlyOrder() ? 'Commande ' + currentOrder.orderNumber : 'Modifier ' + currentOrder.orderNumber }}
+      } @else {
+      Configurer une commande
+      }
+    </h1>
+    <p class="max-w-125 m-0 text-sm text-customText">
+      @if (readOnlyOrder()) {
+      Consultez les détails et le statut de cette commande.
+      } @else {
+      Renseignez la prescription et choisissez les verres pour préparer votre commande laboratoire.
+      }
+    </p>
+  </header>
+
+  @if (successMessage(); as message) {
+  <p class="border border-solid border-customBorder bg-[#EEEEEE] p-4 text-sm" role="status" aria-live="polite">
+    {{ message }}
+  </p>
+  }
+
+  @if (errorMessage(); as message) {
+  <p class="border border-solid border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert">
+    {{ message }}
+  </p>
+  }
+
+  @if (loadErrorMessage(); as message) {
+  <div class="space-y-3 border border-solid border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert">
+    <p class="m-0">{{ message }}</p>
+    <button type="button" class="underline" (click)="loadOptions()">Réessayer</button>
+  </div>
+  } @else if (isLoading()) {
+  <p class="border border-solid border-customBorder p-6 text-sm text-customText" role="status">
+    Chargement des opticiens et du catalogue…
+  </p>
+  } @else if (!order() && (opticians().length === 0 || lenses().length === 0)) {
+  <div class="space-y-2 border border-solid border-customBorder bg-[#EEEEEE] p-6 text-sm" role="status">
+    <p class="m-0 font-semibold">Le configurateur n’est pas encore prêt.</p>
+    <p class="m-0 text-customText">
+      @if (opticians().length === 0 && lenses().length === 0) {
+      Aucun opticien ni verre actif n’est disponible. Ajoutez-les dans Supabase, puis réessayez.
+      } @else if (opticians().length === 0) {
+      Aucun opticien n’est disponible. Ajoutez-en un dans Supabase, puis réessayez.
+      } @else {
+      Aucun verre actif n’est disponible. Ajoutez-en dans Supabase, puis réessayez.
+      }
+    </p>
+    <button type="button" class="mt-2 underline" (click)="loadOptions()">Recharger le catalogue</button>
+  </div>
+  } @else {
+  <p-tabs [value]="activeTab()" (valueChange)="setActiveTab($event)">
+    <p-tablist>
+      <p-tab value="info">Info</p-tab>
+      <p-tab value="history">Historique</p-tab>
+      <p-tab value="notes">Notes</p-tab>
+    </p-tablist>
+    <p-tabpanels>
+      <p-tabpanel value="info">
+        <app-order-info-tab [form]="form" [readOnlyOrder]="readOnlyOrder()" [opticians]="opticians()"
+          [lenses]="lenses()" [selectedOptician]="selectedOptician" [selectedLens]="selectedLens"
+          [currentStep]="currentStep()" [maxDiscountPct]="maxDiscountPct" [subtotalTnd]="subtotalTnd"
+          [discountAmountTnd]="discountAmountTnd" [totalTnd]="totalTnd" (nextStep)="goToNextStep()"
+          (previousStep)="goToPreviousStep()" (copyOdToOs)="copyOdToOs()" (toggleCoating)="toggleCoating($event)" />
+      </p-tabpanel>
+      <p-tabpanel value="history">
+        <app-order-history-tab [hasOrder]="order() !== null" [events]="orderEvents()"
+          [errorMessage]="eventsErrorMessage()" />
+      </p-tabpanel>
+      <p-tabpanel value="notes">
+        <app-order-notes-tab [form]="form" [order]="order()" [canEdit]="canEdit()" [isTeamLead]="isTeamLead()"
+          [isReviewing]="isReviewing()" [reviewNote]="reviewNote()" [orderEvents]="orderEvents()"
+          [notes]="orderNotes()"
+          [notesLoading]="notesLoading()" [notesErrorMessage]="notesErrorMessage()"
+          [isAddingNote]="isAddingNote()" [newOrderNote]="newOrderNote()"
+          (newOrderNoteChange)="newOrderNote.set($event)" (addNote)="addOrderNote($event)"
+          (reviewNoteChange)="reviewNote.set($event)" (reviewDecision)="decideOrder($event)" />
+      </p-tabpanel>
+    </p-tabpanels>
+  </p-tabs>
+
+  @if (canEdit()) {
+  <div class="flex flex-wrap justify-end gap-2">
+    <button type="button" [disabled]="isSaving()" (click)="saveOrder(false)"
+      class="border border-solid border-customBorder px-4 py-3 text-sm hover:bg-[#EEEEEE] disabled:opacity-50">
+      {{ orderId() ? 'Enregistrer les modifications' : 'Enregistrer le brouillon' }}
+    </button>
+    @if (canSubmitForReview()) {
+    <button type="button" data-testid="submit-order" [disabled]="isSaving()" (click)="saveOrder(true)"
+      class="bg-black px-4 py-3 text-sm text-white hover:bg-zinc-800 disabled:opacity-50">
+      {{ isSaving() ? 'Enregistrement…' : 'Envoyer en révision' }}
+    </button>
+    }
+  </div>
+  }
+  }
+</main>
