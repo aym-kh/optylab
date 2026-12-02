@@ -12,6 +12,8 @@ describe('OrdersService', () => {
         status: 'draft',
         total_tnd: '85.500',
         created_at: '2026-12-01T10:00:00.000Z',
+        created_by: 'agent-1',
+        created_by_profile: { full_name: 'Sarah Sales' },
         opticians: { name: 'Optique El Medina' },
         lens_catalog: { name: 'AeroPro Single Vision' },
       }],
@@ -37,13 +39,15 @@ describe('OrdersService', () => {
         status: 'draft',
         totalTnd: 85.5,
         createdAt: '2026-12-01T10:00:00.000Z',
+        createdBy: 'agent-1',
+        createdByName: 'Sarah Sales',
         opticianName: 'Optique El Medina',
         lensName: 'AeroPro Single Vision',
       },
     ]);
     expect(client.from).toHaveBeenCalledWith('orders');
     expect(select).toHaveBeenCalledWith(
-      'id, order_number, status, total_tnd, created_at, opticians(name), lens_catalog(name)',
+      'id, order_number, status, total_tnd, created_at, created_by, created_by_profile:profiles!orders_created_by_fkey(full_name), opticians(name), lens_catalog(name)',
     );
   });
 
@@ -361,5 +365,48 @@ describe('OrdersService', () => {
       review_note: 'Veuillez corriger la prescription OD.',
     });
     expect(eq).toHaveBeenCalledWith('id', 'order-1');
+  });
+
+  it('updates order status only when the expected current status still matches', async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { id: 'order-1' },
+      error: null,
+    });
+    const select = vi.fn().mockReturnValue({ maybeSingle });
+    const eqStatus = vi.fn().mockReturnValue({ select });
+    const eqId = vi.fn().mockReturnValue({ eq: eqStatus });
+    const update = vi.fn().mockReturnValue({ eq: eqId });
+    const client = {
+      from: vi.fn().mockReturnValue({ update }),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        OrdersService,
+        { provide: SupabaseService, useValue: { client } },
+      ],
+    });
+
+    const service = TestBed.inject(OrdersService);
+    await expect(service.transitionOrder('order-1', 'approved', 'in_production')).resolves.toBeUndefined();
+
+    expect(update).toHaveBeenCalledWith({ status: 'in_production' });
+    expect(eqId).toHaveBeenCalledWith('id', 'order-1');
+    expect(eqStatus).toHaveBeenCalledWith('status', 'approved');
+  });
+
+  it('does not send an invalid status transition to the database', async () => {
+    const from = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [
+        OrdersService,
+        { provide: SupabaseService, useValue: { client: { from } } },
+      ],
+    });
+
+    const service = TestBed.inject(OrdersService);
+    await expect(service.transitionOrder('order-1', 'dispatched', 'approved'))
+      .rejects.toThrow('Cette transition de commande n’est pas autorisée.');
+    expect(from).not.toHaveBeenCalled();
   });
 });
