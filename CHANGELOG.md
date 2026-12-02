@@ -11,6 +11,8 @@ the GitHub Actions Netlify deployment.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
 ### Added
 
 - Order configuration and management for optical lens orders.
